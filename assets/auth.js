@@ -137,7 +137,28 @@ window.addEventListener("wp-stats-saved", async (e) => {
   if (error) console.warn("통계 저장 실패", error);
 });
 
+// ---------- 로그인 필수 페이지 ----------
+// <html data-require-login> 이 붙은 페이지는 로그인 안 하면 로그인 페이지로 보냄
+const REQUIRE_LOGIN = document.documentElement.hasAttribute("data-require-login");
+function goLogin() {
+  const url = new URL(LOGIN_URL);
+  url.searchParams.set("next", location.href);
+  location.replace(url.href);
+}
+if (REQUIRE_LOGIN) {
+  // 뒤로 가기로 캐시된 화면이 보일 때(로그아웃 후 등)도 다시 확인
+  window.addEventListener("pageshow", async (e) => {
+    if (!e.persisted) return;
+    const { data } = supabase ? await supabase.auth.getSession() : { data: {} };
+    if (!data.session) goLogin();
+  });
+}
+
 onUser((user) => {
+  if (REQUIRE_LOGIN) {
+    if (!user) return goLogin();
+    document.documentElement.classList.add("wp-authed");
+  }
   currentUser = user;
   renderHeader(user);
   if (user) pullStats(user);

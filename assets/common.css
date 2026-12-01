@@ -67,3 +67,6 @@ a { color: inherit; text-decoration: none; }
 /* 헤더 오른쪽 (메뉴 + 로그인) */
 .header-right { display: flex; align-items: center; gap: 16px; }
 .nav-link.active { color: var(--text); font-weight: 600; }
+
+/* 로그인 필수 페이지: 로그인 확인이 끝날 때까지 화면을 숨김 (auth.js가 wp-authed 클래스를 붙임) */
+html[data-require-login]:not(.wp-authed) body { visibility: hidden; }
