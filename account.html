@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>내 계정 - WorldPlay</title>
+  <link rel="stylesheet" href="assets/common.css">
+  <style>
+    .wrap { max-width: 420px; margin: 0 auto; padding: 56px 22px; }
+    h1 { font-size: 2rem; font-weight: 700; letter-spacing: -0.03em; margin: 0 0 28px; }
+    .section { background: var(--bg-2); border-radius: 16px; padding: 20px; margin-bottom: 16px; }
+    .section h2 { font-size: 1rem; font-weight: 600; margin: 0 0 4px; }
+    .section p { color: var(--muted); font-size: .85rem; margin: 0 0 14px; line-height: 1.5; }
+    .label { font-size: .78rem; color: var(--muted); }
+    .value { font-size: 1.05rem; font-weight: 500; margin: 2px 0 0; }
+    .row { display: flex; gap: 8px; }
+    input {
+      flex: 1; min-width: 0; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line);
+      background: var(--bg); color: var(--text); font: inherit; font-size: 1rem;
+    }
+    input:focus { outline: none; border-color: var(--text); }
+    .msg { min-height: 1.3em; font-size: .85rem; margin: 10px 0 0; }
+    .msg.err { color: #d93025; }
+    .msg.ok { color: var(--muted); }
+    .loading { color: var(--muted); }
+    .danger { background: #d93025; color: #fff; }
+    .danger:disabled { opacity: .4; cursor: default; }
+  </style>
+</head>
+<body>
+  <header class="site-header">
+    <a href="index.html" class="logo">WorldPlay</a>
+    <div id="authSlot" class="auth-slot"></div>
+  </header>
+
+  <main class="wrap">
+    <h1>내 계정</h1>
+    <p class="loading" id="loading">불러오는 중…</p>
+    <div id="main" hidden>
+
+    <div class="section">
+      <div class="label">아이디</div>
+      <div class="value" id="username"></div>
+    </div>
+
+    <div class="section">
+      <h2>닉네임</h2>
+      <p>다른 사람에게 보이는 이름이에요. 한글, 영문, 숫자, _ 로 2~12자.</p>
+      <form class="row" id="nickForm">
+        <input id="nick" type="text" spellcheck="false" maxlength="12">
+        <button class="btn primary" id="nickBtn">저장</button>
+      </form>
+      <p class="msg" id="nickMsg"></p>
+    </div>
+
+    <div class="section">
+      <h2>계정 삭제</h2>
+      <p>계정과 게임 기록이 모두 지워지고 되돌릴 수 없어요. 계속하려면 아래에 <b>삭제</b>라고 입력하세요.</p>
+      <form class="row" id="delForm">
+        <input id="delConfirm" type="text" placeholder="삭제" autocomplete="off">
+        <button class="btn danger" id="delBtn" disabled>계정 삭제</button>
+      </form>
+      <p class="msg" id="delMsg"></p>
+    </div>
+    </div>
+  </main>
+
+  <script type="module">
+    import { configured, onUser, usernameOf, getNickname, updateNickname, deleteAccount, errorMessage, NICK_RULE } from "./assets/auth.js";
+
+    const $ = (id) => document.getElementById(id);
+    const say = (el, text, ok) => { $(el).textContent = text; $(el).className = "msg " + (ok ? "ok" : "err"); };
+    let user = null, deleting = false;
+
+    if (!configured) location.href = "login.html";
+
+    onUser(async (u) => {
+      if (!u) {
+        if (!deleting) location.href = "login.html?next=" + encodeURIComponent(location.href);
+        return;
+      }
+      if (user?.id === u.id) return;
+      user = u;
+      $("username").textContent = usernameOf(u);
+      $("nick").value = usernameOf(u);
+      $("loading").hidden = true;
+      $("main").hidden = false;
+      try { $("nick").value = await getNickname(u); } catch {}
+    });
+    setTimeout(() => {
+      if (!$("loading").hidden) $("loading").textContent = "계정 정보를 불러오지 못했어요. 새로고침(Cmd+Shift+R) 해 보세요.";
+    }, 8000);
+
+    $("nickForm").onsubmit = async (e) => {
+      e.preventDefault();
+      const nick = $("nick").value.trim();
+      if (!NICK_RULE.test(nick)) return say("nickMsg", "닉네임은 한글, 영문, 숫자, _ 로 2~12자예요.");
+      if (nick === (await getNickname(user))) return say("nickMsg", "지금 쓰고 있는 닉네임이에요.", true);
+      $("nickBtn").disabled = true;
+      try { await updateNickname(user, nick); say("nickMsg", "닉네임을 바꿨어요.", true); }
+      catch (err) { say("nickMsg", errorMessage(err)); }
+      finally { $("nickBtn").disabled = false; }
+    };
+
+    $("delConfirm").oninput = () => { $("delBtn").disabled = $("delConfirm").value.trim() !== "삭제"; };
+    $("delForm").onsubmit = async (e) => {
+      e.preventDefault();
+      if ($("delConfirm").value.trim() !== "삭제") return;
+      if (!confirm("정말 계정을 삭제할까요? 되돌릴 수 없어요.")) return;
+      deleting = true;
+      $("delBtn").disabled = true;
+      try {
+        await deleteAccount();
+        alert("계정이 삭제됐어요.");
+        location.href = "index.html";
+      } catch (err) {
+        deleting = false;
+        $("delBtn").disabled = false;
+        say("delMsg", errorMessage(err));
+      }
+    };
+  </script>
+</body>
+</html>

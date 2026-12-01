@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>커뮤니티 - WorldPlay</title>
+  <link rel="stylesheet" href="../assets/common.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="site-header">
+    <a href="../index.html" class="logo">WorldPlay</a>
+    <div class="header-right">
+      <a class="nav-link active" href="index.html">커뮤니티</a>
+      <div id="authSlot" class="auth-slot"></div>
+    </div>
+  </header>
+
+  <main class="comm">
+    <a class="back" href="../index.html">홈</a>
+    <div class="comm-head">
+      <h1 id="heading">커뮤니티</h1>
+      <div class="head-actions">
+        <a class="btn" id="adminBtn" href="admin.html" hidden>게시판 관리</a>
+        <a class="btn primary" id="writeBtn" href="write.html">글쓰기</a>
+      </div>
+    </div>
+    <nav class="tabs" id="tabs"></nav>
+    <ul class="post-list" id="list"></ul>
+    <p class="loading" id="status">불러오는 중…</p>
+    <button class="btn more" id="moreBtn" hidden>더 보기</button>
+  </main>
+
+  <script type="module">
+    import { supabase, configured, onUser } from "../assets/auth.js";
+    import { loadBoards, boardName, amAdmin, timeAgo, el, stat, dbError, loginLink } from "./common.js";
+
+    const PAGE = 20;
+    const $ = (id) => document.getElementById(id);
+    const param = new URLSearchParams(location.search).get("board");
+    let board = null; // null = 전체
+    let boards = [];
+    let lastId = null;
+
+    let currentUser = null;
+    const updateWrite = () => { $("writeBtn").href = currentUser ? "write.html" + (board ? "?board=" + board : "") : loginLink(); };
+    onUser(async (u) => {
+      currentUser = u;
+      updateWrite();
+      $("adminBtn").hidden = !(u && (await amAdmin()));
+    });
+
+    function showError(err) {
+      $("status").hidden = false;
+      $("status").className = "error";
+      $("status").textContent = dbError(err);
+    }
+
+    async function init() {
+      try { boards = await loadBoards(); } catch (e) { return showError(e); }
+      board = boards.some((b) => b.id === param) ? param : null;
+
+      [{ id: null, name: "전체" }, ...boards].forEach((b) => {
+        const a = el("a", "tab" + (b.id === board ? " active" : ""), b.name);
+        a.href = b.id ? "index.html?board=" + b.id : "index.html";
+        $("tabs").append(a);
+      });
+      if (board) {
+        const b = boards.find((x) => x.id === board);
+        $("heading").textContent = b.name + "게시판";
+        document.title = b.name + "게시판 - WorldPlay";
+      }
+      updateWrite();
+      loadMore();
+    }
+
+    async function loadMore() {
+      $("moreBtn").hidden = true;
+      let q = supabase.from("posts_public")
+        .select("id, board, title, author, created_at, comment_count, like_count")
+        .order("id", { ascending: false }).limit(PAGE);
+      if (board) q = q.eq("board", board);
+      if (lastId) q = q.lt("id", lastId);
+      const { data, error } = await q;
+      if (error) return showError(error);
+
+      if (!lastId && !data.length) { $("status").className = "empty"; $("status").textContent = "아직 글이 없어요. 첫 글을 써 보세요!"; return; }
+      $("status").hidden = true;
+
+      data.forEach((p) => {
+        const li = el("li");
+        const a = el("a");
+        a.href = "post.html?id=" + p.id;
+        const t = el("div", "post-title");
+        if (!board) t.append(el("span", "board-tag", boardName(boards, p.board)));
+        t.append(el("span", null, p.title));
+        const m = el("div", "meta");
+        m.append(el("span", null, p.author), el("span", null, timeAgo(p.created_at)));
+        const stats = el("div", "stats");
+        stats.append(stat("like", p.like_count, p.like_count ? "on" : ""), stat("comment", p.comment_count));
+        m.append(stats);
+        a.append(t, m);
+        li.append(a);
+        $("list").append(li);
+      });
+      if (data.length) lastId = data[data.length - 1].id;
+      $("moreBtn").hidden = data.length < PAGE;
+    }
+
+    $("moreBtn").onclick = loadMore;
+    if (!configured) $("status").textContent = "Supabase 설정이 필요해요.";
+    else init();
+  </script>
+</body>
+</html>

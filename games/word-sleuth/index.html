@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+  <title>Word Guess - WorldPlay</title>
+  <link rel="stylesheet" href="../../assets/common.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="site-header">
+    <a href="../../index.html" class="logo">WorldPlay</a>
+    <div class="header-actions">
+      <div id="authSlot" class="auth-slot"></div>
+      <button class="icon-btn" id="helpBtn" aria-label="도움말">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.5v.4"/><circle cx="12" cy="17" r=".6" fill="currentColor"/></svg>
+      </button>
+      <button class="icon-btn" id="statsBtn" aria-label="통계">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M5 20V12M12 20V5M19 20v-5"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <main class="game">
+    <div class="title-row">
+      <h1>Word Guess</h1>
+      <button class="btn" id="newBtn">새 문제</button>
+    </div>
+
+    <div id="board" class="board" aria-live="polite"></div>
+    <div id="toast" class="toast" role="status"></div>
+    <div id="keyboard" class="keyboard"></div>
+  </main>
+
+  <!-- 도움말 -->
+  <dialog id="helpDlg" class="dlg">
+    <h2>게임 방법</h2>
+    <p>숨겨진 <b>다섯 글자 영단어</b>를 6번 안에 맞혀 보세요. 단어를 입력하고 Enter를 누르면 각 글자에 단서가 표시됩니다.</p>
+    <ul class="legend">
+      <li><span class="tile hit">A</span> 글자와 위치 모두 정답</li>
+      <li><span class="tile near">B</span> 단어에 있지만 위치가 다름</li>
+      <li><span class="tile miss">C</span> 단어에 없는 글자</li>
+    </ul>
+    <form method="dialog"><button class="btn primary">시작하기</button></form>
+  </dialog>
+
+  <!-- 통계 -->
+  <dialog id="statsDlg" class="dlg">
+    <h2 id="statsTitle">통계</h2>
+    <p id="resultMsg" class="result-msg"></p>
+    <div class="stats">
+      <div><strong id="stPlayed">0</strong><span>플레이</span></div>
+      <div><strong id="stWin">0</strong><span>승률 %</span></div>
+      <div><strong id="stStreak">0</strong><span>연승</span></div>
+      <div><strong id="stMax">0</strong><span>최대 연승</span></div>
+    </div>
+    <h3>시도 횟수 분포</h3>
+    <div id="dist" class="dist"></div>
+    <div class="dlg-actions">
+      <button class="btn" id="shareBtn" hidden>결과 복사</button>
+      <button class="btn primary" id="nextBtn" hidden>새 문제</button>
+      <form method="dialog"><button class="btn">닫기</button></form>
+    </div>
+  </dialog>
+
+  <script src="words.js"></script>
+  <script src="game.js"></script>
+  <script type="module" src="../../assets/auth.js"></script>
+</body>
+</html>

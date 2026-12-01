@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>로그인 - WorldPlay</title>
+  <link rel="stylesheet" href="assets/common.css">
+  <style>
+    .wrap { max-width: 360px; margin: 0 auto; padding: 64px 22px; }
+    h1 { font-size: 2rem; font-weight: 700; letter-spacing: -0.03em; margin: 0 0 28px; }
+    form { display: grid; gap: 10px; }
+    input {
+      width: 100%; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line);
+      background: var(--bg); color: var(--text); font: inherit; font-size: 1rem;
+    }
+    input:focus { outline: none; border-color: var(--text); }
+    .hint { font-size: .78rem; color: var(--muted); margin: -4px 2px 2px; }
+    .submit { width: 100%; padding: 12px; border-radius: 12px; font-size: 1rem; margin-top: 4px; }
+    .links { margin-top: 16px; font-size: .85rem; text-align: center; }
+    .links button { background: none; border: 0; color: var(--muted); font: inherit; cursor: pointer; padding: 0; }
+    .links button:hover { color: var(--text); }
+    .msg { min-height: 1.4em; font-size: .88rem; margin: 14px 0 0; color: #d93025; text-align: center; }
+    .notice { background: var(--bg-2); border-radius: 12px; padding: 16px; font-size: .9rem; line-height: 1.6; }
+    .notice code { font-size: .85rem; }
+  </style>
+</head>
+<body>
+  <header class="site-header">
+    <a href="index.html" class="logo">WorldPlay</a>
+  </header>
+
+  <main class="wrap">
+    <h1 id="title">로그인</h1>
+
+    <div id="notConfigured" class="notice" hidden>
+      Supabase 설정이 아직 없어요.<br>
+      <code>assets/supabase-config.js</code>에 Supabase URL과 anon 키를 넣어 주세요. 방법은 <code>README.md</code>에 있어요.
+    </div>
+
+    <div id="panel" hidden>
+      <form id="form">
+        <input id="uid" type="text" placeholder="아이디" autocomplete="username" autocapitalize="off" spellcheck="false" required>
+        <p class="hint" id="idHint" hidden>영문 소문자, 숫자, _ 로 3~20자</p>
+        <input id="pw" type="password" placeholder="비밀번호" autocomplete="current-password" required>
+        <input id="pw2" type="password" placeholder="비밀번호 확인" autocomplete="new-password" hidden>
+        <input id="nick" type="text" placeholder="닉네임" autocomplete="nickname" spellcheck="false" hidden>
+        <p class="hint" id="nickHint" hidden>한글, 영문, 숫자, _ 로 2~12자 · 다른 사람에게 보이는 이름</p>
+        <button class="btn primary submit" id="submitBtn">로그인</button>
+      </form>
+
+      <div class="links">
+        <button id="toggleBtn">계정이 없나요? 회원가입</button>
+      </div>
+      <p class="msg" id="msg"></p>
+    </div>
+  </main>
+
+  <script type="module">
+    import { configured, login, signup, onUser, errorMessage, ID_RULE, NICK_RULE } from "./assets/auth.js";
+
+    const $ = (id) => document.getElementById(id);
+    const next = new URLSearchParams(location.search).get("next") || "";
+    const goBack = () => { location.href = next.startsWith(location.origin + "/") ? next : "index.html"; };
+    const show = (text) => { $("msg").textContent = text; };
+
+    if (!configured) {
+      $("notConfigured").hidden = false;
+    } else {
+      $("panel").hidden = false;
+      let isSignup = false;
+      let busy = false;
+
+      onUser((u) => { if (u) goBack(); });
+
+      $("toggleBtn").onclick = () => {
+        isSignup = !isSignup;
+        $("title").textContent = isSignup ? "회원가입" : "로그인";
+        $("submitBtn").textContent = isSignup ? "가입하기" : "로그인";
+        $("toggleBtn").textContent = isSignup ? "이미 계정이 있나요? 로그인" : "계정이 없나요? 회원가입";
+        $("pw2").hidden = $("idHint").hidden = $("nick").hidden = $("nickHint").hidden = !isSignup;
+        $("pw").autocomplete = isSignup ? "new-password" : "current-password";
+        show("");
+      };
+
+      $("form").onsubmit = async (e) => {
+        e.preventDefault();
+        if (busy) return;
+        show("");
+        const id = $("uid").value.trim().toLowerCase(), pw = $("pw").value;
+        if (!ID_RULE.test(id)) return show("아이디는 영문 소문자, 숫자, _ 로 3~20자예요.");
+        if (isSignup) {
+          if (pw.length < 6) return show("비밀번호는 6자 이상이어야 해요.");
+          if (pw !== $("pw2").value) return show("비밀번호 확인이 일치하지 않아요.");
+          if (!NICK_RULE.test($("nick").value.trim())) return show("닉네임은 한글, 영문, 숫자, _ 로 2~12자예요.");
+        }
+        busy = true;
+        $("submitBtn").disabled = true;
+        try {
+          if (isSignup) await signup(id, pw, $("nick").value.trim());
+          else await login(id, pw);
+        } catch (err) {
+          show(errorMessage(err));
+        } finally {
+          busy = false;
+          $("submitBtn").disabled = false;
+        }
+      };
+    }
+  </script>
+</body>
+</html>

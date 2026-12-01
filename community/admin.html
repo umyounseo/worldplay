@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>게시판 관리 - WorldPlay</title>
+  <link rel="stylesheet" href="../assets/common.css">
+  <link rel="stylesheet" href="style.css">
+  <style>
+    .board-rows { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; }
+    .board-row { background: var(--bg-2); border-radius: 14px; padding: 14px; display: grid; gap: 8px; }
+    .board-row .top { display: flex; gap: 8px; align-items: center; }
+    .board-row input { flex: 1; min-width: 0; padding: 9px 11px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--text); font: inherit; }
+    .board-row input:focus { outline: none; border-color: var(--text); }
+    .board-row .name { font-weight: 600; }
+    .row-foot { display: flex; align-items: center; gap: 8px; font-size: .8rem; color: var(--muted); }
+    .row-foot .spacer { flex: 1; }
+    .icon-sq { width: 32px; height: 32px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--text); cursor: pointer; font: inherit; }
+    .icon-sq:disabled { opacity: .3; cursor: default; }
+    .del { color: #d93025; }
+    .add-box { margin-top: 24px; }
+    .add-box h2 { font-size: 1rem; margin: 0 0 10px; }
+    .saved { color: var(--t, #3a9d5d); }
+  </style>
+</head>
+<body>
+  <header class="site-header">
+    <a href="../index.html" class="logo">WorldPlay</a>
+    <div class="header-right">
+      <a class="nav-link" href="index.html">커뮤니티</a>
+      <div id="authSlot" class="auth-slot"></div>
+    </div>
+  </header>
+
+  <main class="comm">
+    <a class="back" href="index.html">커뮤니티</a>
+    <div class="comm-head"><h1>게시판 관리</h1></div>
+    <p class="loading" id="status">확인 중…</p>
+
+    <div id="panel" hidden>
+      <ul class="board-rows" id="rows"></ul>
+
+      <div class="add-box board-row">
+        <h2>새 게시판</h2>
+        <div class="top">
+          <input class="name" id="newName" placeholder="새 게시판 이름 (예: 공략)" maxlength="20">
+        </div>
+        <div class="row-foot"><span class="spacer"></span><button class="btn primary" id="addBtn">추가</button></div>
+      </div>
+      <p class="msg" id="msg"></p>
+    </div>
+  </main>
+
+  <script type="module">
+    import { supabase, onUser } from "../assets/auth.js";
+    import { amAdmin, el, dbError, loginLink } from "./common.js";
+
+    const $ = (id) => document.getElementById(id);
+    const say = (t) => ($("msg").textContent = t);
+    let started = false;
+
+    onUser(async (u) => {
+      if (!u) return (location.href = loginLink());
+      if (started) return;
+      started = true;
+      if (!(await amAdmin())) {
+        $("status").className = "error";
+        $("status").textContent = "관리자만 볼 수 있는 페이지예요.";
+        return;
+      }
+      $("status").hidden = true;
+      $("panel").hidden = false;
+      load();
+    });
+
+    async function load() {
+      const { data, error } = await supabase.from("boards_public").select("*").order("sort").order("id");
+      if (error) return say(dbError(error));
+      const rows = $("rows");
+      rows.innerHTML = "";
+      data.forEach((b, i) => {
+        const li = el("li", "board-row");
+        const top = el("div", "top");
+        const name = el("input", "name"); name.value = b.name; name.maxLength = 20;
+        top.append(name);
+
+        const foot = el("div", "row-foot");
+        const up = el("button", "icon-sq", "↑"); up.disabled = i === 0; up.title = "위로";
+        const down = el("button", "icon-sq", "↓"); down.disabled = i === data.length - 1; down.title = "아래로";
+        const info = el("span", null, `글 ${b.post_count}개`);
+        const save = el("button", "btn", "저장");
+        const del = el("button", "btn del", "삭제");
+        foot.append(up, down, info, el("span", "spacer"), save, del);
+        li.append(top, foot);
+        rows.append(li);
+
+        up.onclick = () => move(b.id, -1);
+        down.onclick = () => move(b.id, 1);
+        save.onclick = async () => {
+          if (!name.value.trim()) return say("이름을 입력해 주세요.");
+          const { error } = await supabase.rpc("admin_save_board", { p_id: b.id, p_name: name.value, p_description: "" });
+          if (error) return say(dbError(error));
+          say("");
+          save.textContent = "저장됨 ✓";
+          setTimeout(() => (save.textContent = "저장"), 1500);
+        };
+        del.onclick = async () => {
+          const warn = b.post_count > 0 ? `\n이 게시판의 글 ${b.post_count}개와 댓글도 모두 삭제돼요. 되돌릴 수 없어요.` : "";
+          if (!confirm(`'${b.name}' 게시판을 삭제할까요?${warn}`)) return;
+          const { error } = await supabase.rpc("admin_delete_board", { p_id: b.id });
+          if (error) return say(dbError(error));
+          say("");
+          load();
+        };
+      });
+    }
+
+    async function move(id, dir) {
+      const { error } = await supabase.rpc("admin_move_board", { p_id: id, p_dir: dir });
+      if (error) return say(dbError(error));
+      load();
+    }
+
+    $("addBtn").onclick = async () => {
+      const name = $("newName").value.trim();
+      if (!name) return say("새 게시판 이름을 입력해 주세요.");
+      const { error } = await supabase.rpc("admin_save_board", { p_id: null, p_name: name, p_description: "" });
+      if (error) return say(dbError(error));
+      $("newName").value = "";
+      say("");
+      load();
+    };
+  </script>
+</body>
+</html>

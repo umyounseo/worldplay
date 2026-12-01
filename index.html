@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>WorldPlay</title>
+  <link rel="stylesheet" href="assets/common.css">
+  <style>
+    .hero { max-width: 980px; margin: 0 auto; padding: 64px 22px 40px; }
+    .hero h1 { font-size: clamp(2.4rem, 7vw, 4rem); font-weight: 700; margin: 0 0 14px; letter-spacing: -0.04em; line-height: 1.05; }
+    .hero p { color: var(--muted); margin: 0; font-size: clamp(1.05rem, 2.5vw, 1.3rem); }
+
+    .section-title { max-width: 980px; margin: 0 auto; padding: 0 22px 16px; font-size: 1.5rem; font-weight: 600; letter-spacing: -0.02em; }
+    .grid {
+      max-width: 980px; margin: 0 auto; padding: 0 22px 80px;
+      display: grid; gap: 20px; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    }
+    .game-card {
+      background: var(--card); border-radius: var(--radius); overflow: hidden;
+      display: flex; flex-direction: column;
+      transition: transform .3s cubic-bezier(.2,.8,.2,1);
+    }
+    a.game-card:hover { transform: scale(1.015); }
+    .thumb { height: 180px; display: grid; place-items: center; }
+    .mini-tiles { display: flex; gap: 6px; }
+    .mini-tiles span {
+      width: 40px; height: 40px; border-radius: 9px; display: grid; place-items: center;
+      font-weight: 600; font-size: 1.05rem; border: 1.5px solid var(--line); background: var(--bg);
+    }
+    .mini-tiles .hit  { background: #3a9d5d; color: #fff; border-color: #3a9d5d; }
+    .mini-tiles .near { background: #d4a72c; color: #fff; border-color: #d4a72c; }
+    .mini-cards { display: flex; }
+    .mc {
+      width: 58px; height: 82px; border-radius: 8px; background: #fff; color: #1d1d1f; border: 1px solid #e5e5ea;
+      box-shadow: 0 4px 10px rgba(0,0,0,.12); padding: 6px 7px; font-weight: 700; font-size: 1.1rem;
+      display: flex; flex-direction: column; justify-content: space-between;
+    }
+    .mc i { font-style: normal; font-size: 1.5rem; align-self: flex-end; }
+    .mc.red { color: #d93025; transform: rotate(8deg) translate(-8px, 4px); }
+    .mc:first-child { transform: rotate(-6deg); }
+    .mini-bubbles { display: flex; flex-direction: column; gap: 8px; width: 78%; }
+    .bb { padding: 9px 13px; border-radius: 16px; font-size: .82rem; max-width: 85%; }
+    .bb.left { background: var(--bg); align-self: flex-start; border-bottom-left-radius: 5px; }
+    .bb.right { background: var(--ink); color: var(--on-ink); align-self: flex-end; border-bottom-right-radius: 5px; }
+    .card-body { padding: 4px 24px 24px; }
+    .eyebrow { font-size: .78rem; color: var(--muted); font-weight: 500; }
+    .game-card h3 { margin: 4px 0 6px; font-size: 1.3rem; font-weight: 600; letter-spacing: -0.02em; }
+    .game-card p { margin: 0; color: var(--muted); font-size: .95rem; line-height: 1.5; }
+    .play { display: inline-block; margin-top: 14px; font-size: .95rem; font-weight: 500; }
+    .play::after { content: " ›"; }
+    .game-card.soon .thumb { color: var(--muted); font-size: .95rem; }
+    .game-card.soon h3 { color: var(--muted); }
+
+    footer { border-top: 1px solid var(--line); max-width: 980px; margin: 0 auto; padding: 20px 22px 40px; color: var(--muted); font-size: .78rem; }
+  </style>
+</head>
+<body>
+  <header class="site-header">
+    <a href="index.html" class="logo">WorldPlay</a>
+    <div class="header-right">
+      <a class="nav-link" href="community/index.html">커뮤니티</a>
+      <div id="authSlot" class="auth-slot"></div>
+    </div>
+  </header>
+
+  <section class="hero">
+    <h1>WorldPlay</h1>
+  </section>
+
+  <h2 class="section-title">게임</h2>
+  <main class="grid">
+    <a class="game-card" href="games/word-sleuth/index.html">
+      <div class="thumb">
+        <div class="mini-tiles">
+          <span class="hit">W</span><span>O</span><span class="near">R</span><span class="hit">D</span><span>S</span>
+        </div>
+      </div>
+      <div class="card-body">
+        <span class="eyebrow">단어 퍼즐</span>
+        <h3>Word Guess</h3>
+        <p>다섯 글자 영단어를 여섯 번 안에 맞히기</p>
+        <span class="play">플레이</span>
+      </div>
+    </a>
+
+    <a class="game-card" href="games/baccarat/index.html">
+      <div class="thumb">
+        <div class="mini-cards">
+          <span class="mc">9<i>♠</i></span><span class="mc red">K<i>♥</i></span>
+        </div>
+      </div>
+      <div class="card-body">
+        <span class="eyebrow">카드 · 가상 칩</span>
+        <h3>바카라</h3>
+        <p>플레이어와 뱅커, 9에 더 가까운 쪽에 걸기</p>
+        <span class="play">플레이</span>
+      </div>
+    </a>
+
+    <div class="game-card soon">
+      <div class="thumb">—</div>
+      <div class="card-body">
+        <span class="eyebrow">준비 중</span>
+        <h3>다음 게임</h3>
+        <p>추가 예정</p>
+      </div>
+    </div>
+  </main>
+
+  <footer>© 2026 WorldPlay</footer>
+  <script type="module" src="assets/auth.js"></script>
+</body>
+</html>

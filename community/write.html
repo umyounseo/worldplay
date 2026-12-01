@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>글쓰기 - WorldPlay</title>
+  <link rel="stylesheet" href="../assets/common.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="site-header">
+    <a href="../index.html" class="logo">WorldPlay</a>
+    <div class="header-right">
+      <a class="nav-link" href="index.html">커뮤니티</a>
+      <div id="authSlot" class="auth-slot"></div>
+    </div>
+  </header>
+
+  <main class="comm">
+    <a class="back" id="backLink" href="index.html">목록</a>
+    <div class="comm-head"><h1>글쓰기</h1></div>
+
+    <form class="form" id="form">
+      <div class="board-pick" id="boardPick" role="radiogroup" aria-label="게시판"></div>
+      <input type="text" id="title" placeholder="제목" maxlength="100" required>
+      <textarea id="body" placeholder="내용을 입력하세요" maxlength="5000" required></textarea>
+      <div class="form-foot">
+        <label class="anon-toggle" id="anonLabel"><input type="checkbox" id="anon" checked> 익명</label>
+        <span class="counter" id="counter">0 / 5000</span>
+        <button class="btn primary" id="submitBtn">등록</button>
+      </div>
+      <p class="hint-line" id="anonHint"></p>
+      <p class="msg" id="msg"></p>
+    </form>
+  </main>
+
+  <script type="module">
+    import { supabase, onUser } from "../assets/auth.js";
+    import { loadBoards, el, dbError, loginLink } from "./common.js";
+
+    const $ = (id) => document.getElementById(id);
+    const param = new URLSearchParams(location.search).get("board");
+    let boards = [], board = null;
+    let sent = false;
+
+    onUser((u) => { if (!u && !sent) location.href = loginLink(); });
+
+    function renderBoards() {
+      $("boardPick").innerHTML = "";
+      boards.forEach((b) => {
+        const btn = el("button", "pick" + (b.id === board ? " active" : ""), b.name);
+        btn.type = "button";
+        btn.setAttribute("role", "radio");
+        btn.setAttribute("aria-checked", b.id === board);
+        btn.onclick = () => { board = b.id; renderBoards(); };
+        $("boardPick").append(btn);
+      });
+    }
+    function updateHint() {
+      $("anonHint").textContent = $("anon").checked ? "익명으로 올라가요. 체크를 풀면 닉네임이 보여요." : "닉네임이 보여요.";
+    }
+    $("anon").onchange = updateHint;
+    updateHint();
+
+    try {
+      boards = await loadBoards();
+      board = boards.some((b) => b.id === param) ? param : boards[0]?.id;
+      if (boards.some((b) => b.id === param)) $("backLink").href = "index.html?board=" + param;
+      renderBoards();
+    } catch (err) {
+      $("msg").textContent = dbError(err);
+      $("submitBtn").disabled = true;
+    }
+
+    $("body").oninput = () => { $("counter").textContent = $("body").value.length + " / 5000"; };
+
+    $("form").onsubmit = async (e) => {
+      e.preventDefault();
+      const title = $("title").value.trim(), body = $("body").value.trim();
+      if (!title || !body) return ($("msg").textContent = "제목과 내용을 입력해 주세요.");
+      $("submitBtn").disabled = true;
+      $("msg").textContent = "";
+      const { data, error } = await supabase.rpc("create_post", {
+        p_board: board, p_title: title, p_body: body, p_anon: $("anon").checked,
+      });
+      if (error) {
+        $("submitBtn").disabled = false;
+        return ($("msg").textContent = dbError(error));
+      }
+      sent = true;
+      location.replace("post.html?id=" + data);
+    };
+  </script>
+</body>
+</html>

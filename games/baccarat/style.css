@@ -1,0 +1,168 @@
+:root {
+  --felt: #1d6b47;
+  --felt-2: #175a3b;
+  --p: #2f6fe0;
+  --b: #d93025;
+  --t: #3a9d5d;
+  --goldc: #d4a72c;
+}
+
+.bac { max-width: 560px; margin: 0 auto; padding: 20px 14px 60px; display: flex; flex-direction: column; gap: 14px; }
+
+.topbar { display: flex; align-items: center; justify-content: space-between; }
+.topbar h1 { margin: 0; font-size: 1.6rem; font-weight: 700; letter-spacing: -0.03em; }
+.chips-total { display: flex; align-items: center; gap: 8px; background: var(--bg-2); padding: 7px 14px; border-radius: 999px; font-variant-numeric: tabular-nums; }
+.chips-total b { font-weight: 600; }
+.chip-icon { width: 16px; height: 16px; border-radius: 50%; background: var(--goldc); box-shadow: inset 0 0 0 3px #fff3, inset 0 0 0 1.5px #b8901f; }
+.chips-total.bump { animation: bump .35s; }
+@keyframes bump { 50% { transform: scale(1.08); } }
+
+/* 테이블 */
+.table {
+  position: relative; border-radius: 22px; padding: 18px 14px 26px;
+  background: radial-gradient(120% 90% at 50% 0%, var(--felt), var(--felt-2));
+  color: #fff; min-height: 220px;
+}
+.hands { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.hand-head { display: flex; justify-content: space-between; align-items: baseline; padding: 0 4px 10px; }
+.hand-head span { font-size: .78rem; font-weight: 700; letter-spacing: .08em; opacity: .85; }
+.hand.player .hand-head span { color: #a9c6ff; }
+.hand.banker .hand-head span { color: #ffb3ad; }
+.hand-head b { font-size: 1.8rem; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1; }
+.hand.win .hand-head b { color: #ffe08a; }
+.cards { display: flex; gap: 6px; min-height: 96px; flex-wrap: nowrap; }
+
+.card {
+  width: 62px; height: 88px; border-radius: 8px; background: #fff; color: #1d1d1f;
+  box-shadow: 0 4px 10px rgba(0,0,0,.25); position: relative; flex-shrink: 0;
+  display: flex; flex-direction: column; justify-content: space-between; padding: 6px 7px;
+  font-weight: 700; animation: deal .35s cubic-bezier(.2,.8,.2,1) both;
+}
+.card.red { color: #d93025; }
+.card .r { font-size: 1.15rem; line-height: 1; }
+.card .s { font-size: 1.6rem; line-height: 1; align-self: flex-end; }
+.card.third { transform: rotate(90deg); margin: 0 12px; animation-name: deal-third; }
+@keyframes deal { from { opacity: 0; transform: translateY(-24px) rotateY(80deg); } to { opacity: 1; transform: none; } }
+@keyframes deal-third { from { opacity: 0; transform: translateY(-24px) rotate(90deg) rotateY(80deg); } to { opacity: 1; transform: rotate(90deg); } }
+
+.banner {
+  position: absolute; left: 50%; bottom: -16px; transform: translateX(-50%) scale(.9);
+  padding: 8px 18px; border-radius: 999px; font-weight: 700; white-space: nowrap;
+  opacity: 0; transition: opacity .2s, transform .2s; box-shadow: 0 6px 16px rgba(0,0,0,.2); color: #fff;
+}
+.banner.show { opacity: 1; transform: translateX(-50%) scale(1); }
+.banner.p { background: var(--p); }
+.banner.b { background: var(--b); }
+.banner.t { background: var(--t); }
+.shoe { position: absolute; top: 8px; left: 50%; transform: translateX(-50%); font-size: .68rem; opacity: .6; }
+
+/* 베팅 */
+.bets { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; margin-top: 8px; }
+.spot {
+  position: relative; border: 2px solid var(--line); background: var(--bg); color: var(--text);
+  border-radius: 16px; padding: 10px 8px; cursor: pointer; font: inherit;
+  display: flex; flex-direction: column; align-items: center; gap: 2px; transition: border-color .15s, background .15s;
+}
+.spot:hover:not(:disabled) { border-color: var(--muted); }
+.spot:disabled { cursor: default; }
+.spot .label { font-weight: 700; font-size: .95rem; }
+.spot .odds { font-size: .72rem; color: var(--muted); }
+.spot .amt { min-height: 1.3em; font-size: .85rem; font-weight: 700; color: var(--goldc); font-variant-numeric: tabular-nums; }
+.spot.small { grid-column: span 2; }
+.spot.big { grid-column: span 3; padding: 16px 8px; }
+.spot.player .label { color: var(--p); }
+.spot.banker .label { color: var(--b); }
+.spot.tie .label { color: var(--t); }
+.spot.has { background: color-mix(in srgb, var(--goldc) 10%, var(--bg)); border-color: var(--goldc); }
+.spot.won { border-color: var(--t); background: color-mix(in srgb, var(--t) 14%, var(--bg)); }
+
+/* 칩 */
+.chip-row { display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; }
+.chip {
+  width: 52px; height: 52px; border-radius: 50%; border: 0; cursor: pointer; color: #fff;
+  font: inherit; font-size: .78rem; font-weight: 800; position: relative;
+  box-shadow: inset 0 0 0 4px rgba(255,255,255,.85), inset 0 0 0 6px rgba(0,0,0,.15), 0 2px 6px rgba(0,0,0,.2);
+  transition: transform .15s;
+}
+.chip.sel { transform: translateY(-5px); box-shadow: inset 0 0 0 4px rgba(255,255,255,.85), inset 0 0 0 6px rgba(0,0,0,.15), 0 0 0 3px var(--text); }
+.chip:disabled { opacity: .3; cursor: default; }
+
+.controls { display: grid; grid-template-columns: 1fr 1fr 1.4fr; gap: 8px; }
+.controls .btn { padding: 13px; border-radius: 14px; font-size: 1rem; font-weight: 600; }
+.btn:disabled { opacity: .35; cursor: default; }
+.refill { width: 100%; padding: 12px; border-radius: 14px; background: color-mix(in srgb, var(--goldc) 20%, var(--bg-2)); }
+
+/* 패널 */
+.panel { background: var(--bg-2); border-radius: 18px; padding: 16px 18px; }
+.panel h2 { margin: 0 0 10px; font-size: .85rem; font-weight: 600; color: var(--muted); }
+.panel-head { display: flex; justify-content: space-between; align-items: baseline; }
+.road-count { display: flex; align-items: center; gap: 5px; font-size: .8rem; }
+.road-count b { margin-right: 6px; font-variant-numeric: tabular-nums; }
+.dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+.dot.p { background: var(--p); } .dot.b { background: var(--b); } .dot.t { background: var(--t); }
+
+
+.records { display: grid; grid-template-columns: repeat(3, 1fr); text-align: center; gap: 4px; }
+.records strong { display: block; font-size: 1.2rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.records strong.plus { color: var(--t); } .records strong.minus { color: var(--b); }
+.records span { font-size: .7rem; color: var(--muted); }
+.rules { margin-top: 14px; font-size: .85rem; }
+.rules summary { cursor: pointer; color: var(--muted); }
+.rules ul { padding-left: 18px; line-height: 1.7; margin: 8px 0 0; }
+.link-btn { margin-top: 12px; background: none; border: 0; padding: 0; color: var(--muted); font: inherit; font-size: .78rem; text-decoration: underline; cursor: pointer; }
+
+@media (max-width: 400px) {
+  .card { width: 50px; height: 72px; padding: 5px; }
+  .card .r { font-size: 1rem; } .card .s { font-size: 1.3rem; }
+  .card.third { margin: 0 8px; }
+  .chip { width: 46px; height: 46px; }
+}
+
+/* 뒤집힌 카드 + 오픈 연출 */
+.card.back { background: repeating-linear-gradient(45deg, #2b3a67 0 6px, #34477c 6px 12px); box-shadow: inset 0 0 0 3px #fff, 0 4px 10px rgba(0,0,0,.25); }
+.card.back .r, .card.back .s { visibility: hidden; }
+.card.flipping { animation-name: flip; animation-timing-function: ease-in-out; animation-fill-mode: both; }
+.card.third.flipping { animation-name: flip-third; }
+@keyframes flip { 0% { transform: none; } 50% { transform: rotateY(90deg) scale(1.06); } 100% { transform: none; } }
+@keyframes flip-third { 0% { transform: rotate(90deg); } 50% { transform: rotate(90deg) rotateX(90deg) scale(1.06); } 100% { transform: rotate(90deg); } }
+
+.hint {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  font-size: .9rem; font-weight: 700; letter-spacing: .02em; color: #fff;
+  background: rgba(0,0,0,.35); padding: 6px 14px; border-radius: 999px;
+  opacity: 0; transition: opacity .25s; pointer-events: none; white-space: nowrap;
+}
+.hint.show { opacity: 1; animation: pulse 1.2s ease-in-out infinite; }
+@keyframes pulse { 50% { opacity: .55; } }
+.card.dealt:not(.flipping) { animation: none; }
+
+/* ---------- 출목표 ---------- */
+.shoe-no { font-weight: 400; color: var(--muted); font-size: .78rem; }
+.road-count { display: flex; align-items: center; gap: 4px; font-size: .75rem; color: var(--muted); flex-wrap: wrap; justify-content: flex-end; }
+.road-count b { color: var(--text); margin-right: 8px; font-variant-numeric: tabular-nums; }
+
+.board {
+  --cell: 22px;
+  display: grid; grid-template-rows: repeat(6, var(--cell)); grid-auto-columns: var(--cell);
+  overflow-x: auto; overflow-y: hidden; background-color: var(--bg);
+  border: 1px solid var(--line); border-radius: 8px;
+  background-image:
+    linear-gradient(to right, var(--line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--line) 1px, transparent 1px);
+  background-size: var(--cell) var(--cell);
+  background-attachment: local;
+  scrollbar-width: thin;
+}
+
+.mk { position: relative; display: grid; place-items: center; width: var(--cell); height: var(--cell); }
+.mk::before { content: ""; position: absolute; inset: 2px; border-radius: 50%; }
+
+/* 대로: 속이 빈 원 (뱅커 빨강, 플레이어 파랑) */
+.mk.ring::before { border: 2px solid currentColor; }
+.mk.b { color: var(--b); }
+.mk.p { color: var(--p); }
+.mk.empty::before { border: 0; }
+/* 타이: 초록 사선, 여러 번이면 숫자 */
+.tie-slash { position: absolute; width: 110%; height: 2px; background: var(--t); transform: rotate(-45deg); }
+.tie-n { position: absolute; font-style: normal; font-size: .55rem; font-weight: 800; color: var(--t); right: -1px; bottom: -3px; }
+

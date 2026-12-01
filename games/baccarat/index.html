@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+  <title>바카라 - WorldPlay</title>
+  <link rel="stylesheet" href="../../assets/common.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="site-header">
+    <a href="../../index.html" class="logo">WorldPlay</a>
+    <div id="authSlot" class="auth-slot"></div>
+  </header>
+
+  <main class="bac">
+    <div class="topbar">
+      <h1>바카라</h1>
+      <div class="chips-total" aria-label="보유 칩"><span class="chip-icon"></span><b id="chips">0</b></div>
+    </div>
+
+    <!-- 테이블 -->
+    <section class="table">
+      <div class="hands">
+        <div class="hand player">
+          <div class="hand-head"><span>PLAYER</span><b id="pTotal">–</b></div>
+          <div class="cards" id="pCards"></div>
+        </div>
+        <div class="hand banker">
+          <div class="hand-head"><span>BANKER</span><b id="bTotal">–</b></div>
+          <div class="cards" id="bCards"></div>
+        </div>
+      </div>
+      <div class="hint" id="hint"></div>
+      <div class="banner" id="banner"></div>
+      <div class="shoe" id="shoeInfo"></div>
+    </section>
+
+    <!-- 베팅 영역 -->
+    <section class="bets">
+      <button class="spot small" data-spot="ppair"><span class="label">P 페어</span><span class="odds">11 : 1</span><span class="amt" id="amt-ppair"></span></button>
+      <button class="spot small tie" data-spot="tie"><span class="label">타이</span><span class="odds">8 : 1</span><span class="amt" id="amt-tie"></span></button>
+      <button class="spot small" data-spot="bpair"><span class="label">B 페어</span><span class="odds">11 : 1</span><span class="amt" id="amt-bpair"></span></button>
+      <button class="spot big player" data-spot="player"><span class="label">플레이어</span><span class="odds">1 : 1</span><span class="amt" id="amt-player"></span></button>
+      <button class="spot big banker" data-spot="banker"><span class="label">뱅커</span><span class="odds">0.95 : 1</span><span class="amt" id="amt-banker"></span></button>
+    </section>
+
+    <!-- 칩 선택 -->
+    <div class="chip-row" id="chipRow"></div>
+
+    <div class="controls">
+      <button class="btn" id="clearBtn">지우기</button>
+      <button class="btn" id="rebetBtn">이전 베팅</button>
+      <button class="btn primary" id="dealBtn">딜</button>
+    </div>
+    <button class="btn refill" id="refillBtn" hidden>칩이 부족해요 · 지원금 받기</button>
+
+    <!-- 기록 -->
+    <section class="panel">
+      <div class="panel-head">
+        <h2>출목표 <span class="shoe-no" id="shoeNo"></span></h2>
+        <div class="road-count">
+          <span class="dot b"></span>B <b id="cntB">0</b>
+          <span class="dot p"></span>P <b id="cntP">0</b>
+          <span class="dot t"></span>T <b id="cntT">0</b>
+        </div>
+      </div>
+
+      <div class="board big" id="bigRoad"></div>
+    </section>
+
+    <section class="panel">
+      <h2>내 기록</h2>
+      <div class="records">
+        <div><strong id="rHands">0</strong><span>게임 수</span></div>
+        <div><strong id="rNet">0</strong><span>누적 손익</span></div>
+        <div><strong id="rBest">0</strong><span>최대 보유</span></div>
+      </div>
+      <details class="rules">
+        <summary>게임 규칙</summary>
+        <ul>
+          <li>플레이어와 뱅커 중 합계의 끝자리가 9에 더 가까운 쪽이 이겨요.</li>
+          <li>A = 1, 2~9 = 숫자 그대로, 10·J·Q·K = 0. 합이 10을 넘으면 끝자리만 봐요.</li>
+          <li>처음 두 장 합이 8이나 9면 내추럴로 바로 끝나요.</li>
+          <li>플레이어는 0~5면 한 장 더 받고, 6~7이면 멈춰요. 뱅커는 정해진 규칙에 따라 자동으로 받아요.</li>
+          <li>뱅커 승리는 5% 수수료를 빼고 지급해요. 타이가 나오면 플레이어·뱅커 베팅은 돌려받아요.</li>
+          <li>페어: 해당 쪽 처음 두 장이 같은 숫자(랭크)면 11배.</li>
+          <li>8덱 슈를 사용하고, 남은 카드가 적으면 자동으로 섞어요.</li>
+          <li>칩은 게임 안에서만 쓰는 가상 칩이에요.</li>
+        </ul>
+      </details>
+      <button class="link-btn" id="resetBtn">처음부터 다시 하기</button>
+    </section>
+  </main>
+
+  <script src="road.js"></script>
+  <script src="game.js"></script>
+  <script type="module" src="../../assets/auth.js"></script>
+</body>
+</html>

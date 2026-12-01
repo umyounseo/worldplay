@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>커뮤니티 - WorldPlay</title>
+  <link rel="stylesheet" href="../assets/common.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="site-header">
+    <a href="../index.html" class="logo">WorldPlay</a>
+    <div class="header-right">
+      <a class="nav-link" href="index.html">커뮤니티</a>
+      <div id="authSlot" class="auth-slot"></div>
+    </div>
+  </header>
+
+  <main class="comm">
+    <a class="back" id="backLink" href="index.html">목록</a>
+    <p class="loading" id="status">불러오는 중…</p>
+
+    <article class="post-view" id="post" hidden>
+      <a class="board-tag big" id="pBoard" href="index.html"></a>
+      <h1 id="pTitle"></h1>
+      <div class="meta"><span id="pAuthor"></span><span id="pTime"></span></div>
+      <div class="post-body" id="pBody"></div>
+      <div class="post-actions">
+        <button class="like-btn" id="likeBtn" aria-pressed="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5s-7.5-4.6-7.5-10.1A4.4 4.4 0 0 1 12 7.6a4.4 4.4 0 0 1 7.5 2.8c0 5.5-7.5 10.1-7.5 10.1z"/></svg>
+          공감 <b id="likeCount">0</b>
+        </button>
+        <span class="stat-inline" id="cStat"></span>
+        <button class="del-btn" id="delPost" hidden>삭제</button>
+      </div>
+      <p class="msg" id="likeMsg"></p>
+    </article>
+
+    <section class="comments" id="comments" hidden>
+      <h2>댓글 <span id="cCount">0</span></h2>
+      <ul class="comment-list" id="cList"></ul>
+
+      <form class="form comment-form" id="cForm" hidden style="margin-top:14px">
+        <textarea id="cBody" placeholder="댓글을 입력하세요" maxlength="1000" required></textarea>
+        <div class="form-foot">
+          <label class="anon-toggle" id="cAnonLabel"><input type="checkbox" id="cAnon" checked> 익명</label>
+          <button class="btn primary" id="cSubmit">등록</button>
+        </div>
+        <p class="msg" id="cMsg"></p>
+      </form>
+      <p class="login-hint" id="loginHint" hidden>댓글을 쓰려면 <a id="loginLink" href="#">로그인</a>하세요.</p>
+    </section>
+  </main>
+
+  <script type="module">
+    import { supabase, onUser } from "../assets/auth.js";
+    import { timeAgo, el, dbError, loginLink, boardName, stat, loadBoards, amAdmin } from "./common.js";
+
+    const $ = (id) => document.getElementById(id);
+    const postId = Number(new URLSearchParams(location.search).get("id"));
+    let user = null, post = null, liking = false, admin = false;
+
+    async function loadPost() {
+      const { data, error } = await supabase.from("posts_public").select("*").eq("id", postId).maybeSingle();
+      if (error) return fail(dbError(error));
+      if (!data) return fail("삭제됐거나 없는 글이에요.");
+      post = data;
+      document.title = data.title + " - WorldPlay";
+      const boards = await loadBoards().catch(() => []);
+      $("pBoard").textContent = boardName(boards, data.board) + "게시판";
+      $("pBoard").href = $("backLink").href = "index.html?board=" + data.board;
+      $("pTitle").textContent = data.title;
+      $("pAuthor").textContent = data.author;
+      $("pTime").textContent = timeAgo(data.created_at);
+      $("pBody").textContent = data.body;
+      $("delPost").hidden = !(data.mine || admin);
+      $("delPost").textContent = data.mine ? "삭제" : "관리자 삭제";
+      renderLike(data.liked, data.like_count);
+      $("status").hidden = true;
+      $("post").hidden = false;
+      $("comments").hidden = false;
+    }
+
+    function renderLike(liked, count) {
+      $("likeBtn").classList.toggle("on", liked);
+      $("likeBtn").setAttribute("aria-pressed", liked);
+      $("likeCount").textContent = count;
+    }
+
+    $("likeBtn").onclick = async () => {
+      $("likeMsg").textContent = "";
+      if (!user) return (location.href = loginLink());
+      if (post?.mine) return ($("likeMsg").textContent = "내 글에는 공감할 수 없어요.");
+      if (liking) return;
+      liking = true;
+      const { data, error } = await supabase.rpc("toggle_like", { p_post: postId });
+      liking = false;
+      if (error) return ($("likeMsg").textContent = dbError(error));
+      renderLike(data.liked, data.count);
+    };
+
+    async function loadComments() {
+      const { data, error } = await supabase.from("comments_public").select("*").eq("post_id", postId).order("id");
+      if (error) return;
+      $("cCount").textContent = data.length;
+      $("cStat").replaceChildren(stat("comment", data.length));
+      const list = $("cList");
+      list.innerHTML = "";
+      data.forEach((c) => {
+        const li = el("li");
+        const head = el("div", "c-head");
+        const name = el("span", "c-author" + (c.author.includes("글쓴이") ? " op" : ""), c.author);
+        const right = el("span", "c-time", timeAgo(c.created_at));
+        if (c.mine || admin) {
+          const del = el("button", "text-btn", c.mine ? " · 삭제" : " · 관리자 삭제");
+          del.onclick = () => removeComment(c.id);
+          right.append(del);
+        }
+        head.append(name, right);
+        li.append(head, el("div", "c-body", c.body));
+        list.append(li);
+      });
+    }
+
+    function fail(text) {
+      $("status").className = "error";
+      $("status").textContent = text;
+    }
+
+    async function removeComment(id) {
+      if (!confirm("댓글을 삭제할까요?")) return;
+      const { error } = await supabase.rpc("delete_comment", { p_id: id });
+      if (error) return alert(dbError(error));
+      loadComments();
+    }
+
+    $("delPost").onclick = async () => {
+      if (!confirm("글을 삭제할까요? 댓글도 함께 지워져요.")) return;
+      const { error } = await supabase.rpc("delete_post", { p_id: postId });
+      if (error) return alert(dbError(error));
+      location.replace("index.html?board=" + (post?.board || "free"));
+    };
+
+    $("cForm").onsubmit = async (e) => {
+      e.preventDefault();
+      const body = $("cBody").value.trim();
+      if (!body) return;
+      $("cSubmit").disabled = true;
+      $("cMsg").textContent = "";
+      const { error } = await supabase.rpc("create_comment", { p_post: postId, p_body: body, p_anon: post?.board === "anon" ? true : $("cAnon").checked });
+      $("cSubmit").disabled = false;
+      if (error) return ($("cMsg").textContent = dbError(error));
+      $("cBody").value = "";
+      loadComments();
+    };
+
+    onUser(async (u) => {
+      const changed = user?.id !== u?.id;
+      user = u;
+      $("cForm").hidden = !u;
+      $("loginHint").hidden = !!u;
+      $("loginLink").href = loginLink();
+      if (!changed) return;
+      admin = u ? await amAdmin() : false;
+      // 로그인 상태가 바뀌면 '내 글/댓글/관리자' 표시가 달라지므로 다시 불러옴
+      if (!$("post").hidden) { loadPost(); loadComments(); }
+    });
+
+    if (!postId) fail("잘못된 주소예요.");
+    else { await loadPost(); loadComments(); }
+  </script>
+  <script type="module" src="../assets/auth.js"></script>
+</body>
+</html>
