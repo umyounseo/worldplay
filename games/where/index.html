@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="ko" data-require-login>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+  <title>어디게? - WorldPlay</title>
+  <link rel="stylesheet" href="../../assets/common.css?v=2">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <link rel="stylesheet" href="https://unpkg.com/mapillary-js@4.1.2/dist/mapillary.css">
+  <link rel="stylesheet" href="style.css?v=3">
+</head>
+<body>
+  <header class="site-header">
+    <a href="../../index.html" class="logo">WorldPlay</a>
+    <div class="header-right">
+      <a class="nav-link" href="../../community/index.html">커뮤니티</a>
+      <div id="authSlot" class="auth-slot"></div>
+    </div>
+  </header>
+
+  <!-- 시작 화면 -->
+  <main id="home" class="wh home" hidden>
+    <h1>어디게?</h1>
+    <p class="sub">거리 사진만 보고 세계 어디인지 지도에 찍어 보세요. 가까울수록 점수가 높아요.</p>
+
+    <section class="panel warn" id="noToken" hidden>
+      <b>Mapillary 토큰이 아직 없어요.</b>
+      <p><code>assets/mapillary-config.js</code>에 Mapillary Client Token을 넣으면 게임을 할 수 있어요.</p>
+    </section>
+
+    <section class="panel">
+      <h2>🧭 혼자 하기</h2>
+      <div class="seg" role="radiogroup" aria-label="라운드 시간">
+        <label><input type="radio" name="limit" value="0" checked><span>시간 무제한</span></label>
+        <label><input type="radio" name="limit" value="120"><span>2분</span></label>
+        <label><input type="radio" name="limit" value="60"><span>1분</span></label>
+      </div>
+      <p class="hint">한 판 5라운드 · 라운드마다 최대 5,000점</p>
+      <div class="row">
+        <button class="btn primary" id="soloBtn">시작하기</button>
+      </div>
+      <p class="hint" id="soloMsg" aria-live="polite"></p>
+    </section>
+
+    <section class="panel">
+      <h2>👥 같이 하기</h2>
+      <button class="btn primary" id="myRoomBtn" hidden>내 방으로 돌아가기</button>
+      <form id="createForm" class="create">
+        <div class="row">
+          <div class="seg" role="radiogroup" aria-label="방 종류">
+            <label><input type="radio" name="kind" value="public" checked><span>공개방</span></label>
+            <label><input type="radio" name="kind" value="secret"><span>🔒 비밀방</span></label>
+          </div>
+          <label class="sel">최대
+            <select id="maxSel">
+              <option>2</option><option>3</option><option selected>4</option><option>5</option>
+              <option>6</option><option>7</option><option>8</option>
+            </select>명
+          </label>
+        </div>
+        <input id="pwInput" class="input pw" type="password" maxlength="20" placeholder="비밀번호 (4~20자)" autocomplete="new-password" hidden>
+        <button class="btn primary" id="createBtn">방 만들기</button>
+      </form>
+      <h3 class="sub-h">열린 방</h3>
+      <ul id="openList" class="room-list"></ul>
+      <p id="openEmpty" class="empty">지금 열린 방이 없어요.</p>
+    </section>
+
+    <section class="panel">
+      <h2>내 기록 (혼자 하기)</h2>
+      <div class="stats">
+        <div><strong id="stPlayed">0</strong><span>판</span></div>
+        <div><strong id="stBest">-</strong><span>최고 점수</span></div>
+        <div><strong id="stAvg">-</strong><span>평균 점수</span></div>
+        <div><strong id="stClose">-</strong><span>가장 가까웠던 핀</span></div>
+      </div>
+      <ul id="recent" class="recent"></ul>
+    </section>
+  </main>
+
+  <!-- 같이 하기 방 -->
+  <main id="room" class="wh room" hidden>
+    <div class="room-top">
+      <button class="btn" id="leaveBtn">나가기</button>
+      <div class="chips">
+        <span class="chip" id="roomKind"></span>
+        <span class="chip" id="roomCount"></span>
+      </div>
+    </div>
+    <h1 id="roomTitle">대기실</h1>
+    <p class="sub" id="roomSub"></p>
+
+    <section class="panel" id="hostPanel" hidden>
+      <label class="sel" id="limitWrap">라운드 제한 시간
+        <select id="limitSel">
+          <option value="30">30초</option><option value="60">1분</option><option value="90" selected>1분 30초</option>
+          <option value="120">2분</option><option value="180">3분</option>
+        </select>
+      </label>
+      <div class="row top-gap">
+        <button class="btn primary" id="startBtn">게임 시작</button>
+        <button class="btn" id="endBtn" hidden>판 끝내기</button>
+      </div>
+      <p class="hint" id="hostMsg" aria-live="polite"></p>
+    </section>
+
+    <section class="panel">
+      <h2 id="playersTitle">참가자</h2>
+      <ol id="players" class="players"></ol>
+    </section>
+  </main>
+
+  <!-- 플레이 (혼자/같이 공용) -->
+  <main id="play" class="play" hidden>
+    <div class="stage">
+      <div id="viewer" class="viewer"></div>
+      <div class="loading" id="viewerLoading" hidden>사진 불러오는 중…</div>
+
+      <div class="hud">
+        <span class="pill" id="hudRound">1 / 5</span>
+        <span class="pill" id="hudScore">0점</span>
+        <span class="pill timer" id="hudTimer" hidden>0:00</span>
+        <div id="race" class="race" hidden></div>
+        <button class="pill btn-pill" id="quitBtn">그만하기</button>
+      </div>
+
+      <div class="guess" id="guessBox">
+        <div id="guessMap" class="guess-map"></div>
+        <div class="guess-tools">
+          <button class="btn pin-btn" id="pinBtn" title="지도를 크게 고정">📌</button>
+          <button class="btn primary guess-btn" id="guessBtn" disabled>지도에 핀을 찍으세요</button>
+        </div>
+      </div>
+      <button class="btn map-toggle" id="mapToggle">🗺️ 지도</button>
+      <div class="waiting" id="waiting" hidden></div>
+    </div>
+
+    <!-- 라운드 결과 -->
+    <section class="result" id="result" hidden>
+      <div id="resultMap" class="result-map"></div>
+      <div class="result-card">
+        <div class="result-head">
+          <div>
+            <div class="r-dist" id="rDist"></div>
+            <div class="r-points" id="rPoints"></div>
+          </div>
+          <div class="r-actions">
+            <span class="hint" id="rAuto"></span>
+            <button class="btn primary" id="nextBtn">다음 라운드</button>
+          </div>
+        </div>
+        <div class="bar"><i id="rBar"></i></div>
+        <ol class="r-list" id="rList"></ol>
+      </div>
+    </section>
+
+    <div id="countdown" class="countdown" hidden></div>
+  </main>
+
+  <!-- 비밀방 비밀번호 -->
+  <dialog id="pwDlg" class="dlg">
+    <form id="pwForm" method="dialog">
+      <h2>🔒 비밀방</h2>
+      <p class="hint" id="pwDlgHost"></p>
+      <input id="joinPwInput" class="input wide" type="password" maxlength="20" placeholder="비밀번호" autocomplete="off" required>
+      <p class="pw-err" id="pwErr"></p>
+      <div class="dlg-actions">
+        <button class="btn" type="button" id="pwCancel">취소</button>
+        <button class="btn primary" id="pwOk">입장</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="toast" class="toast" role="status"></div>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://unpkg.com/mapillary-js@4.1.2/dist/mapillary.js"></script>
+  <script type="module" src="game.js"></script>
+</body>
+</html>

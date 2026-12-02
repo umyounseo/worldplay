@@ -62,6 +62,12 @@
     .mini-forge { position: relative; background: radial-gradient(90% 80% at 50% 110%, #3a2414, #0d0b0a); }
     .mini-forge svg { transform: rotate(35deg); filter: drop-shadow(0 6px 10px rgba(0,0,0,.6)); }
     .forge-lvl { position: absolute; top: 16px; right: 20px; color: #ffd75e; font-weight: 800; font-size: 1.4rem; text-shadow: 0 2px 8px rgba(0,0,0,.6); }
+    .mini-where { position: relative; background: linear-gradient(180deg, #9fc8ef 0%, #cfe3f5 45%, #8a9a7b 46%, #6f7d63 100%); overflow: hidden; }
+    .mw-photo { position: absolute; left: 0; right: 0; bottom: 0; height: 52%; background: repeating-linear-gradient(90deg, transparent 0 34px, rgba(255,255,255,.08) 34px 36px), linear-gradient(180deg, #5d6a55, #4a5545); }
+    .mw-photo::before { content: ""; position: absolute; left: 30%; right: 30%; bottom: 0; height: 100%; background: #6b6b6b; clip-path: polygon(45% 0, 55% 0, 100% 100%, 0 100%); }
+    .mw-map { position: absolute; right: 14px; bottom: 14px; width: 92px; height: 64px; border-radius: 10px; background: #e8eef3; border: 2px solid #fff; box-shadow: 0 4px 12px rgba(0,0,0,.25); }
+    .mw-pin { position: absolute; left: 30px; top: 22px; width: 14px; height: 14px; border-radius: 50% 50% 50% 0; transform: rotate(-45deg); background: #2f6fe0; border: 2px solid #fff; }
+    .mw-flag { position: absolute; left: 56px; top: 12px; font-size: 18px; }
     .card-body { padding: 4px 24px 24px; }
     .eyebrow { font-size: .78rem; color: var(--muted); font-weight: 500; }
     .game-card h3 { margin: 4px 0 6px; font-size: 1.3rem; font-weight: 600; letter-spacing: -0.02em; }
@@ -165,6 +171,18 @@
         <span class="eyebrow">강화 · 확률</span>
         <h3>검 강화하기</h3>
         <p>골드를 걸고 검을 +20까지 강화하기. 부서지면 방지권으로 되살리기</p>
+        <span class="play">플레이</span>
+      </div>
+    </a>
+    <a class="game-card" href="games/where/index.html">
+      <div class="thumb mini-where">
+        <div class="mw-photo"></div>
+        <div class="mw-map"><span class="mw-pin"></span><span class="mw-flag">🏁</span></div>
+      </div>
+      <div class="card-body">
+        <span class="eyebrow">지도 · 위치 맞히기</span>
+        <h3>어디게?</h3>
+        <p>거리 사진만 보고 세계 어디인지 지도에 찍기</p>
         <span class="play">플레이</span>
       </div>
     </a>

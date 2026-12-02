@@ -1,0 +1,145 @@
+.wh { max-width: 760px; margin: 0 auto; padding: 24px 16px 60px; }
+.wh h1 { margin: 0; font-size: 2rem; font-weight: 700; letter-spacing: -0.03em; }
+.sub { margin: 6px 0 20px; color: var(--muted); }
+.panel { background: var(--card); border-radius: var(--radius); padding: 18px 20px; margin-bottom: 14px; }
+.panel h2 { margin: 0 0 12px; font-size: 1.05rem; font-weight: 600; }
+.panel.warn { background: color-mix(in srgb, #d4a72c 16%, var(--card)); }
+.panel.warn p { margin: 6px 0 0; font-size: .9rem; color: var(--muted); }
+.row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.hint { margin: 8px 0 12px; font-size: .85rem; color: var(--muted); min-height: 1.2em; }
+.top-gap { margin-top: 12px; }
+.btn:disabled { opacity: .5; cursor: default; }
+
+.seg { display: inline-flex; background: var(--bg); border-radius: 999px; padding: 3px; gap: 2px; }
+.seg input { position: absolute; opacity: 0; pointer-events: none; }
+.seg span { display: block; padding: 7px 14px; border-radius: 999px; font-size: .9rem; cursor: pointer; color: var(--muted); }
+.seg input:checked + span { background: var(--ink); color: var(--on-ink); font-weight: 500; }
+.seg input:focus-visible + span { outline: 2px solid var(--ink); outline-offset: 2px; }
+
+.stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; text-align: center; }
+.stats strong { display: block; font-size: 1.35rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.stats span { font-size: .75rem; color: var(--muted); }
+.recent { list-style: none; margin: 14px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.recent li { display: flex; justify-content: space-between; background: var(--bg); border-radius: 10px; padding: 8px 12px; font-size: .88rem; }
+.recent li span { color: var(--muted); }
+
+/* 로비 · 방 (위키 스피드런과 같은 모양) */
+.create { margin: 4px 0 16px; }
+.sel { display: inline-flex; align-items: center; gap: 6px; font-size: .9rem; color: var(--muted); }
+.sel select { font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 999px; padding: 5px 10px; }
+.input { border: 1px solid var(--line); background: var(--bg); color: var(--text); border-radius: 999px; padding: 8px 14px; font: inherit; font-size: .92rem; }
+.input:focus { outline: 2px solid var(--ink); outline-offset: -1px; }
+.input.pw { display: block; width: 100%; max-width: 280px; margin: 12px 0 0; }
+.input.wide { width: 100%; }
+.create > .btn { margin-top: 12px; }
+#myRoomBtn { margin-bottom: 14px; }
+.sub-h { margin: 6px 0 10px; font-size: .9rem; font-weight: 600; color: var(--muted); }
+.room-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.room-list li { display: flex; align-items: center; justify-content: space-between; gap: 10px; background: var(--bg); border-radius: 12px; padding: 10px 12px; }
+.room-list .meta { display: flex; flex-direction: column; min-width: 0; }
+.room-list .meta b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.room-list .meta span { font-size: .8rem; color: var(--muted); }
+.empty { margin: 0; color: var(--muted); font-size: .9rem; }
+.room-list:not(:empty) + .empty { display: none; }
+.room-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+.chips { display: flex; gap: 6px; }
+.chip { background: var(--bg-2); color: var(--muted); border-radius: 999px; padding: 6px 12px; font-size: .82rem; }
+.players { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.players li { background: var(--bg); border-radius: 12px; padding: 10px 12px; }
+.p-head { display: flex; align-items: center; gap: 8px; }
+.p-rank { width: 1.4em; font-weight: 700; color: #3a9d5d; text-align: center; flex-shrink: 0; }
+.p-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.p-status { margin-left: auto; font-size: .9rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.online { width: 8px; height: 8px; border-radius: 50%; background: var(--line); flex-shrink: 0; }
+.online.on { background: #3a9d5d; }
+.pw-err { min-height: 1.2em; margin: 8px 0 0; font-size: .85rem; color: #d93025; }
+.dlg {
+  border: 0; border-radius: var(--radius); padding: 24px; width: min(400px, calc(100% - 32px));
+  background: var(--bg); color: var(--text); box-shadow: 0 20px 50px rgba(0,0,0,.25);
+}
+.dlg::backdrop { background: rgba(0,0,0,.35); }
+.dlg h2 { margin: 0 0 10px; font-size: 1.2rem; }
+.dlg-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+
+/* 플레이: 헤더 아래 화면 전체 */
+.play { position: fixed; top: 52px; left: 0; right: 0; bottom: 0; background: #111; }
+body.playing { overflow: hidden; }
+.stage { position: absolute; inset: 0; }
+.viewer { position: absolute; inset: 0; z-index: 0; }  /* 뷰어 안 요소(z-index 100 등)가 지도·점수판을 덮지 않게 층을 가둠 */
+.loading {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 5;
+  background: rgba(0,0,0,.6); color: #fff; padding: 10px 18px; border-radius: 999px; font-size: .9rem;
+}
+
+.hud { position: absolute; top: 12px; left: 12px; right: 12px; z-index: 10; display: flex; gap: 6px; flex-wrap: wrap; align-items: flex-start; pointer-events: none; }
+.pill { background: rgba(20,20,22,.78); color: #fff; padding: 7px 13px; border-radius: 999px; font-size: .88rem; font-weight: 600; font-variant-numeric: tabular-nums; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+.pill.timer.low { background: rgba(217,48,37,.9); }
+.btn-pill { border: 0; font: inherit; font-size: .85rem; cursor: pointer; pointer-events: auto; margin-left: auto; }
+.race { display: flex; flex-wrap: wrap; gap: 4px; flex-basis: 100%; }
+.race-chip { background: rgba(20,20,22,.7); color: #ddd; border-radius: 999px; padding: 3px 10px; font-size: .78rem; font-variant-numeric: tabular-nums; }
+.race-chip.me { color: #fff; outline: 1.5px solid #fff; }
+.race-chip.done { background: rgba(58,157,93,.85); color: #fff; }
+
+/* 찍기 지도: 오른쪽 아래. 마우스를 올리거나 📌 고정하면 커짐 (크기가 바뀌면 game.js가 지도를 다시 맞춤) */
+.guess {
+  position: absolute; right: 14px; bottom: 14px; z-index: 10; width: 340px;
+  display: flex; flex-direction: column; gap: 8px; transition: width .18s ease;
+}
+.guess-map { position: relative; height: 240px; border-radius: 14px; overflow: hidden; box-shadow: 0 8px 24px rgba(0,0,0,.4); transition: height .18s ease; cursor: crosshair; }
+.guess.big { width: min(64vw, 900px, calc(100vw - 28px)); }
+.guess.big .guess-map { height: min(62vh, 640px, calc(100vh - 200px)); }
+.guess.locked .guess-map { pointer-events: none; filter: grayscale(.4); }
+.guess-tools { display: flex; gap: 8px; }
+.guess-btn { flex: 1; padding: 12px; border-radius: 12px; font-weight: 600; }
+.pin-btn { border-radius: 12px; padding: 0 14px; background: rgba(20,20,22,.8); color: #fff; }
+.pin-btn.on { background: #fff; color: #1d1d1f; }
+.map-toggle { display: none; }
+.waiting {
+  position: absolute; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 11;
+  background: rgba(20,20,22,.85); color: #fff; padding: 10px 18px; border-radius: 999px; font-size: .9rem; white-space: nowrap;
+}
+@media (max-width: 720px) {
+  .guess { left: 10px; right: 10px; width: auto; bottom: 64px; display: none; }
+  .guess.open { display: flex; }
+  .guess.big { width: auto; }
+  .guess-map, .guess.big .guess-map { height: 52vh; }
+  .pin-btn { display: none; }
+  .map-toggle { display: block; position: absolute; right: 12px; bottom: 12px; z-index: 11; padding: 12px 18px; border-radius: 999px; font-weight: 600; box-shadow: 0 6px 18px rgba(0,0,0,.35); }
+  .waiting { bottom: 70px; }
+}
+
+/* 핀 / 깃발 */
+.pin span {
+  display: block; width: 24px; height: 24px; border-radius: 50% 50% 50% 0; transform: rotate(-45deg);
+  background: var(--c); border: 2px solid #fff; box-shadow: 0 2px 6px rgba(0,0,0,.4);
+  color: #fff; font-size: 11px; font-weight: 700; line-height: 20px; text-align: center;
+}
+.flag span { font-size: 26px; line-height: 1; filter: drop-shadow(0 2px 3px rgba(0,0,0,.5)); }
+
+/* 라운드 결과 */
+.result { position: absolute; inset: 0; z-index: 20; display: flex; flex-direction: column; background: var(--bg); }
+.result-map { flex: 1; min-height: 200px; }
+.result-card { padding: 14px 18px 18px; border-top: 1px solid var(--line); max-height: 45%; overflow-y: auto; }
+.result-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.r-dist { font-size: 1.05rem; color: var(--muted); }
+.r-points { font-size: 1.7rem; font-weight: 800; letter-spacing: -0.03em; }
+.r-actions { display: flex; align-items: center; gap: 10px; }
+.r-actions .hint { margin: 0; }
+.bar { height: 8px; background: var(--bg-2); border-radius: 999px; overflow: hidden; margin: 10px 0 12px; }
+.bar i { display: block; height: 100%; background: linear-gradient(90deg, #d4a72c, #3a9d5d); border-radius: 999px; transition: width .6s cubic-bezier(.2,.8,.2,1); }
+.r-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.r-list li { display: grid; grid-template-columns: 1fr auto auto; gap: 12px; align-items: center; background: var(--bg-2); border-radius: 10px; padding: 8px 12px; font-size: .9rem; font-variant-numeric: tabular-nums; }
+.r-list .who { font-weight: 600; display: flex; align-items: center; gap: 6px; }
+.r-list .who::before { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--c, #2f6fe0); }
+
+.countdown {
+  position: absolute; inset: 0; z-index: 30; display: grid; place-items: center; color: #fff;
+  background: rgba(0,0,0,.55); font-size: clamp(5rem, 22vw, 10rem); font-weight: 800;
+}
+
+.toast {
+  position: fixed; left: 50%; top: 70px; transform: translate(-50%, -10px);
+  background: var(--ink); color: var(--on-ink); padding: 10px 18px; border-radius: 999px;
+  font-size: .9rem; opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s; z-index: 60;
+}
+.toast.show { opacity: 1; transform: translate(-50%, 0); }

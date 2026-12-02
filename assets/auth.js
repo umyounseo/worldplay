@@ -108,7 +108,7 @@ window.addEventListener("wp-profile-changed", () => renderHeader(currentUser));
 
 // ---------- 게임 통계 클라우드 저장 ----------
 // 게임은 localStorage에 통계를 저장하고, 로그인 상태면 여기서 Supabase(game_stats 테이블)와 동기화합니다.
-const STATS_KEYS = ["wp-word-stats-free", "wp-baccarat-save", "wp-omok-solo", "wp-wiki-stats", "wp-sword-save"];
+const STATS_KEYS = ["wp-word-stats-free", "wp-baccarat-save", "wp-omok-solo", "wp-wiki-stats", "wp-sword-save", "wp-geo-stats"];
 let currentUser = null;
 let pulledFor = null;
 
