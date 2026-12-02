@@ -221,8 +221,9 @@ function subscribe(id) {
   pingTimer = setInterval(ping, 30000);
 }
 
-function ping() {
-  if (room && room.status === "waiting" && room.host_id === me.id) supabase.rpc("omok_ping", { p_room: room.id });
+async function ping() {
+  // await 해야 실제로 요청이 나가요
+  if (room && room.status === "waiting" && room.host_id === me.id) await supabase.rpc("omok_ping", { p_room: room.id });
 }
 
 function closeRoom() {

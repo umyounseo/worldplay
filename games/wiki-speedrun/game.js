@@ -530,7 +530,8 @@ function subscribe(id) {
       refreshRoom(); // 구독 전에 놓친 변경이 있을 수 있음
     });
   roomCh = ch;
-  pingTimer = setInterval(() => room && supabase.rpc("wiki_ping", { p_room: room.id }), 30000);
+  // 방에 있다는 신호 (await 해야 실제로 요청이 나가요)
+  pingTimer = setInterval(async () => { if (room) await supabase.rpc("wiki_ping", { p_room: room.id }); }, 30000);
 }
 
 function closeRoom() {

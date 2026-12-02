@@ -342,8 +342,9 @@ $("nextBtn").onclick = () => {
     if (solo.finished) return showHome();
     if (solo.idx + 1 < ROUNDS) { solo.idx += 1; soloRound(); }
     else soloFinish();
-  } else if (mode === "multi" && room && isHost()) {
-    supabase.rpc("geo_advance", { p_room: room.id, p_idx: cur.idx });
+  } else if (mode === "multi" && room && isHost() && cur) {
+    $("nextBtn").disabled = true;
+    advance(cur).finally(() => { $("nextBtn").disabled = false; });
   }
 };
 
@@ -528,7 +529,8 @@ function subscribe(id) {
       refreshRoom();
     });
   roomCh = ch;
-  pingTimer = setInterval(() => room && supabase.rpc("geo_ping", { p_room: room.id }), 30000);
+  // 방에 있다는 신호 (await 해야 실제로 요청이 나가요)
+  pingTimer = setInterval(async () => { if (room) await supabase.rpc("geo_ping", { p_room: room.id }); }, 30000);
 }
 
 function closeRoom() {
@@ -632,10 +634,22 @@ function tick() {
     const left = en + REVEAL_MS - now;
     const last = room.r_index + 1 >= room.rounds;
     $("rAuto").textContent = left > 0 ? `${Math.ceil(left / 1000)}초 뒤 ${last ? "최종 결과" : "다음 라운드"}` : "";
-    if (left <= 0 && !cur.advanced) {
-      cur.advanced = true;
-      supabase.rpc("geo_advance", { p_room: room.id, p_idx: cur.idx });
-    }
+    // 10초가 지나면 다음 라운드 요청. 내 시계가 서버보다 조금 빨라 무시될 수 있어서, 넘어갈 때까지 1.5초마다 다시 보냄
+    if (left <= 0 && !cur.advancing && now - (cur.advancedAt || 0) > 1500) advance(cur);
+  }
+}
+
+// 다음 라운드로 넘기기 요청 + 실시간 알림을 놓쳤을 때를 대비해 방 상태 다시 읽기
+// (supabase.rpc는 await 해야 실제로 요청이 나가요)
+async function advance(c) {
+  c.advancing = true;
+  c.advancedAt = Date.now();
+  try {
+    const { error } = await supabase.rpc("geo_advance", { p_room: room.id, p_idx: c.idx });
+    if (error) toast(errMsg(error));
+    if (cur === c) await refreshRoom();
+  } finally {
+    c.advancing = false;
   }
 }
 
