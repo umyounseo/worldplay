@@ -81,7 +81,7 @@ begin
   end if;
 end $$;
 
--- 2) 오목 판정: idx에 c를 놓았을 때 5개 이상 이어졌는지 (자유룰)
+-- 2) 오목 판정: idx에 c를 놓았을 때 5개 이상 이어졌는지 (흑의 장목은 아래 금수 검사에서 먼저 막힘)
 create or replace function public.omok_five(p_board text, p_idx int, p_c text)
 returns boolean language plpgsql immutable set search_path = '' as $$
 declare
@@ -230,12 +230,108 @@ returns void language sql security definer set search_path = '' as $$
    where id = p_room and host_id = auth.uid() and status = 'waiting';
 $$;
 
--- 4) 돌 놓기 (차례·빈칸 확인과 승패 판정은 서버에서)
+-- 2-1) 렌주룰 흑 금수: 3-3, 4-4, 장목(6목 이상). 정확히 다섯이 되면 금수보다 승리가 우선
+--      games/omok/game.js 의 renju 함수들과 같은 규칙이에요. 바꿀 때는 둘 다 바꿔야 해요.
+create or replace function public._omok_cell(b text, r int, c int)
+returns text language sql immutable set search_path = '' as $$
+  select case when r < 0 or r > 14 or c < 0 or c > 14 then '#' else substr(b, r * 15 + c + 1, 1) end;
+$$;
+
+-- (r,c)에서 한 줄로 이어진 같은 색 돌 수: {뒤쪽, 앞쪽} (가운데 제외)
+create or replace function public._omok_run(b text, r int, c int, dr int, dc int, col text)
+returns int[] language plpgsql immutable set search_path = '' as $$
+declare n int := 0; p int := 0;
+begin
+  while public._omok_cell(b, r + dr * (p + 1), c + dc * (p + 1)) = col loop p := p + 1; end loop;
+  while public._omok_cell(b, r - dr * (n + 1), c - dc * (n + 1)) = col loop n := n + 1; end loop;
+  return array[n, p];
+end; $$;
+
+-- 한 줄의 4 개수: 한 수 더 두면 (r,c)를 포함해 정확히 다섯이 되는 자리 수 (열린 4는 1개)
+create or replace function public._omok_fours_dir(b text, r int, c int, dr int, dc int)
+returns int language plpgsql immutable set search_path = '' as $$
+declare pts int[] := '{}'; k int; rr int; cc int; run int[];
+begin
+  for k in -4..4 loop
+    continue when k = 0;
+    rr := r + dr * k; cc := c + dc * k;
+    continue when public._omok_cell(b, rr, cc) <> '.';
+    run := public._omok_run(overlay(b placing 'b' from rr * 15 + cc + 1 for 1), r, c, dr, dc, 'b');
+    if run[1] + run[2] + 1 = 5 and k between -run[1] and run[2] then pts := pts || k; end if;
+  end loop;
+  if cardinality(pts) = 2 and abs(pts[1] - pts[2]) = 5 then return 1; end if;
+  return cardinality(pts);
+end; $$;
+
+-- 한 줄이 열린 3인지: 금수가 아닌 한 수로 열린 4(양 끝 어느 쪽에 둬도 정확히 다섯)를 만들 수 있는가
+create or replace function public._omok_open_three_dir(b text, r int, c int, dr int, dc int, depth int)
+returns boolean language plpgsql immutable set search_path = '' as $$
+declare k int; rr int; cc int; b2 text; run int[]; n int; p int;
+begin
+  for k in -4..4 loop
+    continue when k = 0;
+    rr := r + dr * k; cc := c + dc * k;
+    continue when public._omok_cell(b, rr, cc) <> '.';
+    b2 := overlay(b placing 'b' from rr * 15 + cc + 1 for 1);
+    run := public._omok_run(b2, r, c, dr, dc, 'b');
+    n := run[1]; p := run[2];
+    continue when n + p + 1 <> 4 or k not between -n and p;
+    -- 양 끝이 비어 있고, 그 바깥이 흑이 아니어야 (흑이면 끝에 둘 때 장목)
+    continue when public._omok_cell(b2, r - dr * (n + 1), c - dc * (n + 1)) <> '.'
+               or public._omok_cell(b2, r + dr * (p + 1), c + dc * (p + 1)) <> '.'
+               or public._omok_cell(b2, r - dr * (n + 2), c - dc * (n + 2)) = 'b'
+               or public._omok_cell(b2, r + dr * (p + 2), c + dc * (p + 2)) = 'b';
+    if public._omok_forbidden(b2, rr, cc, depth + 1) is null then return true; end if;
+  end loop;
+  return false;
+end; $$;
+
+-- (r,c)에 흑이 놓인 판에서 그 수가 금수면 이유('3-3' / '4-4' / '장목'), 아니면 null
+create or replace function public._omok_forbidden(b text, r int, c int, depth int default 0)
+returns text language plpgsql immutable set search_path = '' as $$
+declare
+  dr int[] := array[0, 1, 1, 1];
+  dc int[] := array[1, 0, 1, -1];
+  d int; run int[]; fours int[] := array[0, 0, 0, 0]; total int := 0; threes int := 0; long boolean := false;
+begin
+  for d in 1..4 loop
+    run := public._omok_run(b, r, c, dr[d], dc[d], 'b');
+    if run[1] + run[2] + 1 = 5 then return null; end if;   -- 정확히 다섯: 승리
+    if run[1] + run[2] + 1 >= 6 then long := true; end if;
+  end loop;
+  if long then return '장목'; end if;
+  for d in 1..4 loop
+    fours[d] := public._omok_fours_dir(b, r, c, dr[d], dc[d]);
+    total := total + fours[d];
+  end loop;
+  if total >= 2 then return '4-4'; end if;
+  if depth >= 3 then return null; end if;                    -- 너무 깊은 재귀는 생략
+  for d in 1..4 loop
+    if fours[d] = 0 and public._omok_open_three_dir(b, r, c, dr[d], dc[d], depth) then
+      threes := threes + 1;
+      if threes >= 2 then return '3-3'; end if;
+    end if;
+  end loop;
+  return null;
+end; $$;
+
+-- 화면/테스트용: 빈 자리 idx에 흑을 두면 금수인지
+create or replace function public.omok_forbidden(p_board text, p_idx int)
+returns text language sql immutable set search_path = '' as $$
+  select case
+    when p_board is null or char_length(p_board) <> 225 or p_idx is null or p_idx < 0 or p_idx > 224
+      or substr(p_board, p_idx + 1, 1) <> '.' then null
+    else public._omok_forbidden(overlay(p_board placing 'b' from p_idx + 1 for 1), p_idx / 15, p_idx % 15, 0)
+  end;
+$$;
+
+-- 4) 돌 놓기 (차례·빈칸·흑 금수 확인과 승패 판정은 서버에서)
 create or replace function public.omok_move(p_room uuid, p_idx int)
 returns public.omok_rooms language plpgsql security definer set search_path = '' as $$
 declare
   r public.omok_rooms;
   me text;
+  reason text;
 begin
   select * into r from public.omok_rooms where id = p_room for update;
   if not found or not public.omok_is_member(r) then raise exception '방을 찾을 수 없어요'; end if;
@@ -246,6 +342,10 @@ begin
   if substr(r.board, p_idx + 1, 1) <> '.' then raise exception '이미 돌이 있어요'; end if;
 
   r.board := overlay(r.board placing me from p_idx + 1 for 1);
+  if me = 'b' then
+    reason := public._omok_forbidden(r.board, p_idx / 15, p_idx % 15, 0);
+    if reason is not null then raise exception '금수예요 (%)', reason; end if;
+  end if;
   r.moves := r.moves + 1;
   r.last_move := p_idx;
   if public.omok_five(r.board, p_idx, me) then
@@ -373,6 +473,7 @@ begin
 end; $$;
 
 -- 6) 실행 권한 (로그인한 사용자만)
+grant execute on function public.omok_forbidden(text, int) to authenticated;
 revoke execute on function public._omok_join(uuid) from public, anon, authenticated;
 revoke execute on function
   public.omok_create(boolean, text), public.omok_join(uuid, text), public.omok_open_rooms(), public.omok_ping(uuid),
