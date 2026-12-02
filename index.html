@@ -10,7 +10,10 @@
     .hero h1 { font-size: clamp(2.4rem, 7vw, 4rem); font-weight: 700; margin: 0 0 14px; letter-spacing: -0.04em; line-height: 1.05; }
     .hero p { color: var(--muted); margin: 0; font-size: clamp(1.05rem, 2.5vw, 1.3rem); }
 
-    .section-title { max-width: 980px; margin: 0 auto; padding: 0 22px 16px; font-size: 1.5rem; font-weight: 600; letter-spacing: -0.02em; }
+    .section-title { max-width: 980px; margin: 0 auto; padding: 0 22px 16px; font-size: 1.5rem; font-weight: 600; letter-spacing: -0.02em; display: flex; align-items: center; justify-content: space-between; }
+    .admin-link { font-size: .82rem; font-weight: 500; color: var(--muted); background: var(--bg-2); padding: 6px 12px; border-radius: 999px; }
+    .admin-link:hover { color: var(--text); }
+    .grid.loading { visibility: hidden; }
     .grid {
       max-width: 980px; margin: 0 auto; padding: 0 22px 80px;
       display: grid; gap: 20px; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
@@ -93,8 +96,8 @@
     <h1>WorldPlay</h1>
   </section>
 
-  <h2 class="section-title">게임</h2>
-  <main class="grid">
+  <h2 class="section-title">게임 <a class="admin-link" id="gamesAdmin" href="games-admin.html" hidden>게임 관리</a></h2>
+  <main class="grid loading">
     <a class="game-card" href="games/word-sleuth/index.html">
       <div class="thumb">
         <div class="mini-tiles">
@@ -190,5 +193,37 @@
 
   <footer>© 2026 WorldPlay</footer>
   <script type="module" src="assets/auth.js"></script>
+  <script type="module">
+    // 게임 카드의 순서·이름·분류·설명을 DB(games 테이블)에 맞춤. 못 불러오면 위에 적힌 내용 그대로
+    import { supabase, onUser } from "./assets/auth.js";
+    const grid = document.querySelector(".grid");
+    const cards = new Map([...grid.querySelectorAll("a.game-card")].map((a) => [a.getAttribute("href").split("/")[1], a]));
+    const done = () => grid.classList.remove("loading");
+    setTimeout(done, 1500);
+    if (supabase) {
+      supabase.from("games").select("id, title, eyebrow, description").order("sort").then(({ data }) => {
+        if (data?.length) {
+          const listed = new Set();
+          for (const g of data) {
+            const a = cards.get(g.id);
+            if (!a) continue;
+            a.querySelector("h3").textContent = g.title;
+            a.querySelector(".eyebrow").textContent = g.eyebrow;
+            a.querySelector(".card-body p").textContent = g.description;
+            grid.appendChild(a);
+            listed.add(g.id);
+          }
+          // DB에 아직 없는 새 게임은 맨 뒤에
+          for (const [id, a] of cards) if (!listed.has(id)) grid.appendChild(a);
+        }
+        done();
+      }, done);
+    } else done();
+    onUser(async (user) => {
+      if (!user || !supabase) return;
+      const { data } = await supabase.rpc("is_admin");
+      document.getElementById("gamesAdmin").hidden = data !== true;
+    });
+  </script>
 </body>
 </html>

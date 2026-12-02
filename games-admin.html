@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="ko" data-require-login>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>게임 관리 - WorldPlay</title>
+  <link rel="stylesheet" href="assets/common.css?v=2">
+  <style>
+    .wrap { max-width: 760px; margin: 0 auto; padding: 28px 18px 60px; }
+    .back { color: var(--muted); font-size: .9rem; }
+    .back::before { content: "‹ "; }
+    h1 { margin: 8px 0 6px; font-size: 1.8rem; letter-spacing: -0.03em; }
+    .sub { margin: 0 0 20px; color: var(--muted); font-size: .92rem; }
+    .rows { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+    .row { background: var(--bg-2); border-radius: 16px; padding: 14px; display: grid; gap: 8px; }
+    .row.dirty { box-shadow: inset 0 0 0 2px #d4a72c; }
+    .row .head { display: flex; align-items: center; gap: 8px; }
+    .order { width: 28px; text-align: center; font-weight: 700; color: var(--muted); font-variant-numeric: tabular-nums; }
+    .slug { font-size: .75rem; color: var(--muted); }
+    .spacer { flex: 1; }
+    .sq { width: 34px; height: 34px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--text); cursor: pointer; font: inherit; }
+    .sq:disabled { opacity: .3; cursor: default; }
+    label.f { display: grid; gap: 4px; font-size: .78rem; color: var(--muted); }
+    .f input, .f textarea {
+      width: 100%; box-sizing: border-box; padding: 9px 11px; border-radius: 10px; border: 1px solid var(--line);
+      background: var(--bg); color: var(--text); font: inherit; font-size: .95rem; resize: vertical;
+    }
+    .f input:focus, .f textarea:focus { outline: none; border-color: var(--text); }
+    .f .title { font-weight: 600; }
+    .foot { display: flex; align-items: center; gap: 10px; font-size: .82rem; color: var(--muted); }
+    .ok { color: #3a9d5d; }
+    .err { color: #d93025; }
+    .status { color: var(--muted); }
+  </style>
+</head>
+<body>
+  <header class="site-header">
+    <a href="index.html" class="logo">WorldPlay</a>
+    <div class="header-right">
+      <a class="nav-link" href="community/index.html">커뮤니티</a>
+      <div id="authSlot" class="auth-slot"></div>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <a class="back" href="index.html">메인으로</a>
+    <h1>게임 관리</h1>
+    <p class="sub">메인 화면 게임 카드의 순서, 이름, 분류, 설명을 바꿀 수 있어요. 이름은 각 게임 페이지 제목에도 적용돼요. 카드 그림은 그대로예요.</p>
+    <p class="status" id="status">확인 중…</p>
+    <ol class="rows" id="rows" hidden></ol>
+  </main>
+
+  <script type="module">
+    import { supabase, onUser, errorMessage } from "./assets/auth.js";
+    const $ = (id) => document.getElementById(id);
+    const errMsg = (e) => (e?.code === "P0001" ? e.message : errorMessage(e));
+    let games = [];
+    let started = false;
+
+    onUser(async (user) => {
+      if (!user || started) return;
+      started = true;
+      const { data: admin } = await supabase.rpc("is_admin");
+      if (admin !== true) {
+        $("status").textContent = "관리자만 들어올 수 있어요.";
+        return;
+      }
+      await load();
+    });
+
+    async function load() {
+      const { data, error } = await supabase.from("games").select("*").order("sort").order("id");
+      if (error) {
+        $("status").textContent = error.code === "42P01" || error.code === "PGRST205"
+          ? "Supabase에 games.sql 을 먼저 실행해 주세요." : errMsg(error);
+        return;
+      }
+      games = data;
+      $("status").hidden = true;
+      $("rows").hidden = false;
+      render();
+    }
+
+    function field(label, value, max, cls, multiline) {
+      const l = document.createElement("label");
+      l.className = "f";
+      l.append(label);
+      const input = document.createElement(multiline ? "textarea" : "input");
+      if (multiline) input.rows = 2;
+      input.value = value;
+      input.maxLength = max;
+      if (cls) input.className = cls;
+      l.appendChild(input);
+      return [l, input];
+    }
+
+    function render() {
+      $("rows").replaceChildren(...games.map((g, i) => {
+        const li = document.createElement("li");
+        li.className = "row";
+
+        const head = document.createElement("div");
+        head.className = "head";
+        const no = document.createElement("span");
+        no.className = "order";
+        no.textContent = i + 1;
+        const slug = document.createElement("span");
+        slug.className = "slug";
+        slug.textContent = `games/${g.id}`;
+        const sp = document.createElement("span");
+        sp.className = "spacer";
+        const up = document.createElement("button");
+        up.className = "sq"; up.textContent = "↑"; up.title = "위로"; up.disabled = i === 0;
+        const down = document.createElement("button");
+        down.className = "sq"; down.textContent = "↓"; down.title = "아래로"; down.disabled = i === games.length - 1;
+        up.onclick = () => move(g.id, -1);
+        down.onclick = () => move(g.id, 1);
+        head.append(no, slug, sp, up, down);
+
+        const [fTitle, title] = field("이름", g.title, 30, "title");
+        const [fEyebrow, eyebrow] = field("분류 (카드 위 작은 글씨)", g.eyebrow, 40);
+        const [fDesc, desc] = field("설명", g.description, 120, "", true);
+
+        const foot = document.createElement("div");
+        foot.className = "foot";
+        const msg = document.createElement("span");
+        const sp2 = document.createElement("span");
+        sp2.className = "spacer";
+        const save = document.createElement("button");
+        save.className = "btn primary";
+        save.textContent = "저장";
+        save.disabled = true;
+        foot.append(msg, sp2, save);
+
+        const dirty = () => {
+          const changed = title.value !== g.title || eyebrow.value !== g.eyebrow || desc.value !== g.description;
+          li.classList.toggle("dirty", changed);
+          save.disabled = !changed;
+          msg.textContent = changed ? "저장하지 않은 변경이 있어요" : "";
+          msg.className = "";
+        };
+        [title, eyebrow, desc].forEach((el) => el.addEventListener("input", dirty));
+
+        save.onclick = async () => {
+          save.disabled = true;
+          const { error } = await supabase.rpc("admin_save_game", {
+            p_id: g.id, p_title: title.value, p_eyebrow: eyebrow.value, p_description: desc.value,
+          });
+          if (error) {
+            msg.textContent = errMsg(error);
+            msg.className = "err";
+            save.disabled = false;
+            return;
+          }
+          Object.assign(g, { title: title.value.trim(), eyebrow: eyebrow.value.trim(), description: desc.value.trim() });
+          title.value = g.title; eyebrow.value = g.eyebrow; desc.value = g.description;
+          li.classList.remove("dirty");
+          msg.textContent = "저장했어요 ✓";
+          msg.className = "ok";
+        };
+
+        li.append(head, fTitle, fEyebrow, fDesc, foot);
+        return li;
+      }));
+    }
+
+    async function move(id, dir) {
+      if (document.querySelector(".row.dirty") && !confirm("저장하지 않은 변경이 있어요. 순서를 바꾸면 그 변경은 사라져요. 계속할까요?")) return;
+      const { error } = await supabase.rpc("admin_move_game", { p_id: id, p_dir: dir });
+      if (error) return alert(errMsg(error));
+      await load();
+    }
+  </script>
+</body>
+</html>
