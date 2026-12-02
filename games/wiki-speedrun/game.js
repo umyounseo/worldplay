@@ -17,8 +17,9 @@ function toast(msg) {
 }
 
 function show(view) {
+  const changed = $(view).hidden; // 이미 보이는 화면이면 스크롤 그대로 (채팅 치다가 위로 튀지 않게)
   for (const v of ["home", "room", "play"]) $(v).hidden = v !== view;
-  window.scrollTo(0, 0);
+  if (changed) window.scrollTo(0, 0);
 }
 
 // ---------- 시작 / 화면 전환 ----------
