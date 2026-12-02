@@ -2,6 +2,7 @@
 // 사진: Mapillary (MapillaryJS 뷰어), 지도: Leaflet + OpenStreetMap
 // 같이 하기는 geo.sql의 함수로 진행하고, 거리·점수는 서버가 계산해요. 정답 좌표는 라운드가 끝나야 공개돼요.
 import { supabase, onUser, errorMessage } from "../../assets/auth.js";
+import { mountChat } from "../../assets/room-chat.js";
 import { hasToken, token, pickLocations, distance, pointsFor, fmtDist } from "./geo.js";
 
 /* global L, mapillary */
@@ -488,6 +489,7 @@ async function openRoom(id) {
   room = r;
   await loadPlayers();
   if (!roomCh) subscribe(id);
+  if (!chat) chat = mountChat({ supabase, me, table: "geo_messages", rpc: "geo_chat", roomId: id, root: $("chatPanel") });
   decideView(null);
 }
 
@@ -533,8 +535,11 @@ function subscribe(id) {
   pingTimer = setInterval(async () => { if (room) await supabase.rpc("geo_ping", { p_room: room.id }); }, 30000);
 }
 
+let chat = null;   // 방 채팅 (assets/room-chat.js)
 function closeRoom() {
   if (roomCh) supabase.removeChannel(roomCh);
+  chat?.destroy();
+  chat = null;
   roomCh = null;
   clearInterval(pingTimer);
   clearInterval(tickTimer);

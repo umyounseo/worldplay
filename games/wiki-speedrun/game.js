@@ -2,6 +2,7 @@
 // 혼자 하기 기록은 localStorage → 계정(game_stats) 동기화 (auth.js의 STATS_KEYS)
 // 같이 하기는 wiki.sql의 함수로 방/진행을 관리하고, Supabase Realtime으로 서로의 진행을 실시간으로 봐요.
 import { supabase, onUser, errorMessage } from "../../assets/auth.js";
+import { mountChat } from "../../assets/room-chat.js";
 import { LEVELS, pickProblem, summaryOf, fetchPage, cleanHtml, fmtTime, wikiUrl } from "./wiki.js";
 
 const $ = (id) => document.getElementById(id);
@@ -488,6 +489,7 @@ async function openRoom(id) {
   await loadPlayers();
   if (room.status === "done") await loadPaths();
   if (!roomCh) subscribe(id);
+  if (!chat) chat = mountChat({ supabase, me, table: "wiki_messages", rpc: "wiki_chat", roomId: id, root: $("chatPanel") });
   decideView(null);
 }
 
@@ -534,8 +536,11 @@ function subscribe(id) {
   pingTimer = setInterval(async () => { if (room) await supabase.rpc("wiki_ping", { p_room: room.id }); }, 30000);
 }
 
+let chat = null;   // 방 채팅 (assets/room-chat.js)
 function closeRoom() {
   if (roomCh) supabase.removeChannel(roomCh);
+  chat?.destroy();
+  chat = null;
   roomCh = null;
   clearInterval(pingTimer);
   if (run?.mode === "multi") stopRun();
