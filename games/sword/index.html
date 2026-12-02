@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="ko" data-require-login>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+  <title>검 강화하기 - WorldPlay</title>
+  <link rel="stylesheet" href="../../assets/common.css?v=2">
+  <link rel="stylesheet" href="style.css?v=1">
+</head>
+<body>
+  <header class="site-header">
+    <a href="../../index.html" class="logo">WorldPlay</a>
+    <div class="header-right">
+      <a class="nav-link" href="../../community/index.html">커뮤니티</a>
+      <div id="authSlot" class="auth-slot"></div>
+    </div>
+  </header>
+
+  <main class="forge">
+    <div class="top">
+      <h1>검 강화하기</h1>
+      <div class="seg" role="radiogroup" aria-label="모드">
+        <label><input type="radio" name="mode" value="normal" checked><span>일반</span></label>
+        <label><input type="radio" name="mode" value="hard"><span>하드</span></label>
+      </div>
+    </div>
+
+    <div class="wallet">
+      <span class="w gold" title="골드">💰 <b id="gold">0</b></span>
+      <span class="w" title="방지권">🛡️ <b id="tickets">0</b></span>
+      <span class="w" title="조각">🔩 <b id="shards">0</b></span>
+      <span class="w" title="별의 결정">💎 <b id="crystals">0</b></span>
+    </div>
+
+    <!-- 대장간 -->
+    <section class="anvil" id="anvil">
+      <div class="lvl" id="lvl">+0</div>
+      <div class="sword-wrap" id="swordWrap">
+        <div class="sparks" id="sparks"></div>
+        <div id="sword" class="sword"></div>
+      </div>
+      <div class="name" id="swordName"></div>
+      <div class="result" id="result" aria-live="polite"></div>
+
+      <!-- 부서졌을 때 -->
+      <div class="broken" id="broken" hidden>
+        <p id="brokenMsg"></p>
+        <div class="row">
+          <button class="btn primary" id="reviveBtn"></button>
+          <button class="btn" id="pickBtn"></button>
+        </div>
+      </div>
+    </section>
+
+    <div class="info" id="info">
+      <div><span>성공 확률</span><b id="pRate">-</b></div>
+      <div><span>강화 비용</span><b id="pCost">-</b></div>
+      <div><span>판매 가격</span><b id="pSell">-</b></div>
+    </div>
+
+    <div class="actions" id="actions">
+      <button class="btn big primary" id="enhanceBtn">강화하기</button>
+      <button class="btn big" id="sellBtn">판매하기</button>
+    </div>
+    <button class="btn rescue" id="rescueBtn" hidden>💸 지원금 받기</button>
+
+    <!-- 아래 탭 -->
+    <nav class="tabs" role="tablist">
+      <button class="tab on" data-tab="shop" role="tab">조합소</button>
+      <button class="tab" data-tab="book" role="tab">도감</button>
+      <button class="tab" data-tab="stats" role="tab">기록</button>
+    </nav>
+
+    <section class="panel" id="tab-shop">
+      <p class="hint">부서진 검에서 주운 조각과 별의 결정으로 방지권이나 검을 만들 수 있어요.</p>
+      <ul id="recipes" class="recipes"></ul>
+    </section>
+
+    <section class="panel" id="tab-book" hidden>
+      <p class="hint" id="bookHint"></p>
+      <ol id="book" class="book"></ol>
+    </section>
+
+    <section class="panel" id="tab-stats" hidden>
+      <div class="stats" id="statsGrid"></div>
+      <div class="reset">
+        <button class="btn danger" id="resetBtn">이 모드 처음부터 하기</button>
+      </div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast" role="status"></div>
+  <script src="game.js"></script>
+  <script type="module" src="../../assets/auth.js"></script>
+</body>
+</html>
