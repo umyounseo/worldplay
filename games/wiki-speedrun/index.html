@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="ko" data-require-login>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>위키 스피드런 - WorldPlay</title>
+  <link rel="stylesheet" href="../../assets/common.css?v=2">
+  <link rel="stylesheet" href="style.css?v=3">
+</head>
+<body>
+  <header class="site-header">
+    <a href="../../index.html" class="logo">WorldPlay</a>
+    <div class="header-right">
+      <a class="nav-link" href="../../community/index.html">커뮤니티</a>
+      <div id="authSlot" class="auth-slot"></div>
+    </div>
+  </header>
+
+  <!-- 시작 화면 -->
+  <main id="home" class="ws home" hidden>
+    <h1>위키 스피드런</h1>
+    <p class="sub">출발 문서에서 본문 링크만 눌러 목표 문서까지 가세요. 클릭은 적게, 시간은 짧게!</p>
+
+    <section class="panel">
+      <h2>🏃 혼자 하기</h2>
+      <div class="seg" role="radiogroup" aria-label="난이도">
+        <label><input type="radio" name="level" value="easy"><span>쉬움</span></label>
+        <label><input type="radio" name="level" value="normal" checked><span>보통</span></label>
+        <label><input type="radio" name="level" value="hard"><span>어려움</span></label>
+      </div>
+      <p class="hint" id="levelHint"></p>
+      <div class="row">
+        <button class="btn primary" id="newBtn">문제 받기</button>
+        <button class="btn" id="resumeBtn" hidden>이어하기</button>
+      </div>
+
+      <div id="problem" class="problem" hidden>
+        <div class="pt">
+          <span class="lbl">출발</span>
+          <b id="pFrom"></b>
+        </div>
+        <span class="arrow">→</span>
+        <div class="pt target">
+          <span class="lbl">목표</span>
+          <b id="pTo"></b>
+        </div>
+        <div class="summary" id="pSummary"></div>
+        <div class="row">
+          <button class="btn primary" id="goBtn">출발!</button>
+          <button class="btn" id="rerollBtn">다른 문제</button>
+        </div>
+      </div>
+      <p class="hint" id="pickMsg" aria-live="polite"></p>
+    </section>
+
+    <section class="panel">
+      <h2>👥 같이 하기</h2>
+      <button class="btn primary" id="myRoomBtn" hidden>내 방으로 돌아가기</button>
+      <form id="createForm" class="create">
+        <div class="row">
+          <div class="seg" role="radiogroup" aria-label="방 종류">
+            <label><input type="radio" name="kind" value="public" checked><span>공개방</span></label>
+            <label><input type="radio" name="kind" value="secret"><span>🔒 비밀방</span></label>
+          </div>
+          <label class="sel">최대
+            <select id="maxSel">
+              <option>2</option><option>3</option><option selected>4</option><option>5</option>
+              <option>6</option><option>7</option><option>8</option>
+            </select>명
+          </label>
+        </div>
+        <input id="pwInput" class="input pw" type="password" maxlength="20" placeholder="비밀번호 (4~20자)" autocomplete="new-password" hidden>
+        <button class="btn primary" id="createBtn">방 만들기</button>
+      </form>
+      <h3 class="sub-h">열린 방</h3>
+      <ul id="openList" class="room-list"></ul>
+      <p id="openEmpty" class="empty">지금 열린 방이 없어요.</p>
+    </section>
+
+    <section class="panel">
+      <h2>규칙</h2>
+      <ul class="rules">
+        <li>본문 안의 위키 문서 링크만 누를 수 있어요. 검색이나 주소 입력은 안 돼요.</li>
+        <li>뒤로 가기도 되지만 클릭 1번으로 세요.</li>
+        <li>목표 문서로 넘어가는 넘겨주기(리다이렉트) 문서에 도착해도 성공이에요.</li>
+        <li>같이 하기는 먼저 도착한 순서(같으면 클릭이 적은 순)로 순위를 매기고, 시간은 서버 시각으로 재요.</li>
+      </ul>
+    </section>
+
+    <section class="panel">
+      <h2>내 기록 (혼자 하기)</h2>
+      <div class="stats">
+        <div><strong id="stPlayed">0</strong><span>도전</span></div>
+        <div><strong id="stCleared">0</strong><span>성공</span></div>
+        <div><strong id="stBestClicks">-</strong><span>최소 클릭</span></div>
+        <div><strong id="stBestTime">-</strong><span>최단 시간</span></div>
+      </div>
+      <ul id="recent" class="recent"></ul>
+    </section>
+  </main>
+
+  <!-- 같이 하기 방 -->
+  <main id="room" class="ws room" hidden>
+    <div class="room-top">
+      <button class="btn" id="leaveBtn">나가기</button>
+      <div class="chips">
+        <span class="chip" id="roomKind"></span>
+        <span class="chip" id="roomCount"></span>
+      </div>
+    </div>
+    <h1 id="roomTitle">대기실</h1>
+    <p class="sub" id="roomSub"></p>
+
+    <section class="panel" id="hostPanel" hidden>
+      <div class="seg" role="radiogroup" aria-label="난이도">
+        <label><input type="radio" name="rlevel" value="easy"><span>쉬움</span></label>
+        <label><input type="radio" name="rlevel" value="normal" checked><span>보통</span></label>
+        <label><input type="radio" name="rlevel" value="hard"><span>어려움</span></label>
+      </div>
+      <div class="row top-gap">
+        <button class="btn primary" id="startBtn">게임 시작</button>
+        <button class="btn" id="endBtn" hidden>판 끝내기</button>
+      </div>
+      <p class="hint" id="hostMsg" aria-live="polite"></p>
+    </section>
+
+    <section class="panel" id="problemBox" hidden>
+      <div class="problem-line"><span class="lbl">출발</span> <b id="rFrom"></b> <span class="arrow">→</span> <span class="lbl">목표</span> <b id="rTo" class="goal"></b></div>
+      <button class="btn primary top-gap" id="rejoinBtn" hidden>달리기로 돌아가기</button>
+    </section>
+
+    <section class="panel">
+      <h2 id="playersTitle">참가자</h2>
+      <ol id="players" class="players"></ol>
+    </section>
+  </main>
+
+  <!-- 플레이 화면 (혼자 하기 / 같이 하기 공용) -->
+  <main id="play" class="ws play" hidden>
+    <div class="bar">
+      <div class="bar-goal">
+        <span class="lbl">목표</span>
+        <button class="goal-btn" id="goalBtn" title="목표 문서 설명 보기"></button>
+      </div>
+      <div class="bar-stats">
+        <span><b id="clicks">0</b> 클릭</span>
+        <span id="timer">0:00</span>
+      </div>
+      <div class="bar-actions">
+        <button class="btn" id="backBtn">← 뒤로</button>
+        <button class="btn" id="giveUpBtn">포기</button>
+      </div>
+    </div>
+    <div id="race" class="race" hidden></div>
+    <ol id="crumbs" class="crumbs" aria-label="지나온 문서"></ol>
+
+    <article class="paper">
+      <h1 id="articleTitle"></h1>
+      <div id="loading" class="loading" hidden>불러오는 중…</div>
+      <div id="content" class="wiki-content"></div>
+      <p class="credit">본문 출처: <a id="sourceLink" target="_blank" rel="noopener">위키백과</a> · CC BY-SA 4.0</p>
+    </article>
+    <div id="countdown" class="countdown" hidden></div>
+  </main>
+
+  <!-- 목표 설명 -->
+  <dialog id="goalDlg" class="dlg">
+    <h2 id="goalTitle"></h2>
+    <div id="goalSummary" class="summary"></div>
+    <form method="dialog"><button class="btn primary">닫기</button></form>
+  </dialog>
+
+  <!-- 혼자 하기 결과 -->
+  <dialog id="resultDlg" class="dlg">
+    <h2 id="resTitle"></h2>
+    <p id="resMsg" class="res-msg"></p>
+    <ol id="resPath" class="crumbs res-path"></ol>
+    <div class="dlg-actions">
+      <button class="btn" id="shareBtn">결과 복사</button>
+      <button class="btn" id="retryBtn">같은 문제 다시</button>
+      <button class="btn primary" id="nextBtn">새 문제</button>
+    </div>
+  </dialog>
+
+  <!-- 비밀방 비밀번호 -->
+  <dialog id="pwDlg" class="dlg">
+    <form id="pwForm" method="dialog">
+      <h2>🔒 비밀방</h2>
+      <p class="hint" id="pwDlgHost"></p>
+      <input id="joinPwInput" class="input wide" type="password" maxlength="20" placeholder="비밀번호" autocomplete="off" required>
+      <p class="pw-err" id="pwErr"></p>
+      <div class="dlg-actions">
+        <button class="btn" type="button" id="pwCancel">취소</button>
+        <button class="btn primary" id="pwOk">입장</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="toast" class="toast" role="status"></div>
+  <script type="module" src="game.js"></script>
+</body>
+</html>
