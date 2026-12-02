@@ -4,6 +4,9 @@
   --grid: #5a4320;
 }
 
+/* hidden 속성은 항상 숨김 (common.css에도 있지만, 예전 common.css가 캐시돼 있어도 동작하도록) */
+[hidden] { display: none !important; }
+
 .omok { max-width: 600px; margin: 0 auto; padding: 24px 16px 60px; }
 .omok h1 { margin: 0; font-size: 2rem; font-weight: 700; letter-spacing: -0.03em; }
 .sub { margin: 6px 0 20px; color: var(--muted); }
@@ -18,7 +21,6 @@
 .seg input:focus-visible + span { outline: 2px solid var(--ink); outline-offset: 2px; }
 .hint { display: block; margin: 8px 0 12px; font-size: .85rem; color: var(--muted); }
 .input.pw { display: block; width: 100%; max-width: 280px; margin-bottom: 12px; }
-.input.pw[hidden] { display: none; }
 .row { display: flex; gap: 8px; }
 .input {
   flex: 1; min-width: 0; border: 1px solid var(--line); background: var(--bg); color: var(--text);
@@ -101,7 +103,6 @@
   backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px);
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 20px; z-index: 2;
 }
-.wait-cover[hidden] { display: none; }
 .wait-cover p { margin: 0; font-weight: 600; font-size: 1.1rem; }
 .wait-cover .row { width: min(100%, 320px); }
 .wait-cover .hint { margin: -4px 0 0; text-align: center; }
@@ -133,3 +134,37 @@
 .cell.ban .stone::before { content: "✕"; color: #d93025; font-weight: 700; font-size: clamp(.6rem, 2.4vw, 1rem); line-height: 1; }
 .board.my-turn .cell.ban { cursor: not-allowed; }
 .rule-note { text-align: center; margin: 10px 0 0; font-size: .8rem; color: var(--muted); }
+
+/* 방 채팅: PC에서는 바둑판 오른쪽, 모바일에서는 아래 */
+.omok.room { max-width: 600px; }
+.chat {
+  margin-top: 22px; background: var(--card); border-radius: var(--radius);
+  display: flex; flex-direction: column; height: 360px; overflow: hidden;
+}
+.chat h2 { margin: 0; padding: 14px 18px 10px; font-size: 1rem; font-weight: 600; border-bottom: 1px solid var(--line); }
+.chat-list {
+  list-style: none; margin: 0; padding: 12px 14px; flex: 1; overflow-y: auto;
+  display: flex; flex-direction: column; gap: 4px; overscroll-behavior: contain;
+}
+.chat-list:empty::before { content: "아직 메시지가 없어요. 인사를 건네 보세요."; color: var(--muted); font-size: .85rem; margin: auto; text-align: center; }
+.chat-list li { display: flex; flex-direction: column; align-items: flex-start; max-width: 85%; }
+.chat-list li.mine { align-self: flex-end; align-items: flex-end; }
+.chat-list li.gap { margin-top: 8px; }
+.chat-who { font-size: .75rem; color: var(--muted); margin: 0 4px 3px; }
+.chat-bubble {
+  background: var(--bg); padding: 8px 12px; border-radius: 16px; border-bottom-left-radius: 5px;
+  font-size: .9rem; line-height: 1.4; white-space: pre-wrap; word-break: break-word;
+}
+.chat-list li.mine .chat-bubble { background: var(--ink); color: var(--on-ink); border-radius: 16px; border-bottom-right-radius: 5px; }
+.chat-list li.pending .chat-bubble { opacity: .55; }
+.chat-time { font-size: .68rem; color: var(--muted); margin: 2px 4px 0; }
+.chat-form { display: flex; gap: 8px; padding: 10px 12px; border-top: 1px solid var(--line); }
+.chat-form .btn:disabled { opacity: .5; cursor: default; }
+
+@media (min-width: 960px) {
+  .omok.room {
+    max-width: 1000px; display: grid; grid-template-columns: minmax(0, 600px) 340px;
+    gap: 24px; align-items: start; justify-content: center;
+  }
+  .chat { margin-top: 0; position: sticky; top: 72px; height: min(640px, calc(100vh - 96px)); }
+}

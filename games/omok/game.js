@@ -201,6 +201,8 @@ function subscribe(id) {
       (p) => applyRoom(p.new))
     .on("postgres_changes", { event: "UPDATE", schema: "public", table: "omok_invites", filter: `from_id=eq.${me.id}` },
       (p) => { if (p.new.room_id === id && p.new.status === "declined") toast(`${p.new.to_nick}님이 초대를 거절했어요`); })
+    .on("postgres_changes", { event: "INSERT", schema: "public", table: "omok_messages", filter: `room_id=eq.${id}` },
+      (p) => addMessage(p.new, true))
     .on("presence", { event: "sync" }, () => {
       online = new Set(Object.keys(ch.presenceState()));
       renderPlayers();
@@ -209,6 +211,7 @@ function subscribe(id) {
       if (status !== "SUBSCRIBED") return;
       await ch.track({ at: Date.now() });
       refetch(); // 구독 전에 놓친 변경이 있을 수 있음
+      loadChat(id);
     });
   roomCh = ch;
   ping();
@@ -225,6 +228,9 @@ function closeRoom() {
   clearInterval(pingTimer);
   room = null;
   online = new Set();
+  messages = [];
+  $("chatList").replaceChildren();
+  $("chatInput").value = "";
 }
 
 async function applyRoom(r) {
@@ -244,6 +250,7 @@ async function applyRoom(r) {
     if (!prev.closed_by && r.closed_by && r.closed_by !== me.id && r.end_reason !== "leave") toast(`${oppName}님이 방을 나갔어요`);
   }
   renderRoom();
+  if (!prev || prev.guest_id !== r.guest_id) renderChat(); // 상대 닉네임이 새로 생김
 }
 
 const myColor = () => (!room ? null : room.black_id === me.id ? "b" : "w");
@@ -460,6 +467,95 @@ $("inviteForm").onsubmit = async (e) => {
   if (error) return toast(errMsg(error));
   $("inviteInput").value = "";
   toast(`${nick}님에게 초대를 보냈어요`);
+};
+
+// ---------- 방 채팅 ----------
+let messages = [];          // id 순서로 정렬, 보내는 중인 내 메시지는 id 대신 tmp
+let chatVisible = true;
+new IntersectionObserver(([e]) => { chatVisible = e.isIntersecting; }).observe($("chatList"));
+
+async function loadChat(id) {
+  const { data, error } = await supabase.from("omok_messages").select("id, room_id, sender_id, body, created_at")
+    .eq("room_id", id).order("id", { ascending: false }).limit(100);
+  if (error || room?.id !== id) return;
+  const pending = messages.filter((m) => m.tmp);
+  const byId = new Map(messages.filter((m) => !m.tmp).map((m) => [m.id, m]));
+  data.forEach((m) => byId.set(m.id, m));
+  messages = [...byId.values()].sort((a, b) => a.id - b.id).concat(pending);
+  renderChat(true);
+}
+
+function addMessage(m, live = false) {
+  if (!room || m.room_id !== room.id || messages.some((x) => x.id === m.id)) return;
+  const pending = messages.filter((x) => x.tmp);
+  messages = messages.filter((x) => !x.tmp).concat(m).sort((a, b) => a.id - b.id).concat(pending);
+  const atBottom = isChatAtBottom();
+  renderChat(atBottom || m.sender_id === me.id);
+  if (live && m.sender_id !== me.id && (!chatVisible || document.hidden)) {
+    toast(`${nameOf(m.sender_id)}: ${m.body.length > 40 ? m.body.slice(0, 40) + "…" : m.body}`);
+  }
+}
+
+function isChatAtBottom() {
+  const el = $("chatList");
+  return el.scrollHeight - el.scrollTop - el.clientHeight < 40;
+}
+
+const hhmm = (t) => new Date(t).toLocaleTimeString("ko-KR", { hour: "numeric", minute: "2-digit" });
+
+function renderChat(scroll = false) {
+  const list = $("chatList");
+  const keepBottom = scroll || isChatAtBottom();
+  list.replaceChildren(...messages.map((m, i) => {
+    const prev = messages[i - 1];
+    const next = messages[i + 1];
+    const mine = m.sender_id === me.id;
+    const li = document.createElement("li");
+    li.className = (mine ? "mine" : "") + (m.tmp ? " pending" : "") + (prev && prev.sender_id !== m.sender_id ? " gap" : "");
+    if (!mine && prev?.sender_id !== m.sender_id) {
+      const who = document.createElement("span");
+      who.className = "chat-who";
+      who.textContent = nameOf(m.sender_id);
+      li.appendChild(who);
+    }
+    const bubble = document.createElement("span");
+    bubble.className = "chat-bubble";
+    bubble.textContent = m.body;
+    li.appendChild(bubble);
+    // 같은 사람이 같은 분에 연달아 보낸 메시지는 마지막에만 시간 표시
+    const sameNext = next && next.sender_id === m.sender_id && !m.tmp && !next.tmp && hhmm(next.created_at) === hhmm(m.created_at);
+    if (!m.tmp && !sameNext) {
+      const time = document.createElement("span");
+      time.className = "chat-time";
+      time.textContent = hhmm(m.created_at);
+      li.appendChild(time);
+    }
+    return li;
+  }));
+  if (keepBottom) list.scrollTop = list.scrollHeight;
+}
+
+$("chatForm").onsubmit = async (e) => {
+  e.preventDefault();
+  const input = $("chatInput");
+  const body = input.value.trim();
+  if (!body || !room) return;
+  input.value = "";
+  const tmp = { tmp: Date.now() + Math.random(), sender_id: me.id, body, room_id: room.id };
+  messages.push(tmp);
+  renderChat(true);
+  const { data, error } = await supabase.rpc("omok_chat", { p_room: tmp.room_id, p_body: body });
+  messages = messages.filter((m) => m !== tmp);
+  if (error) {
+    renderChat();
+    toast(errMsg(error));
+    if (!input.value) input.value = body; // 못 보낸 내용 돌려놓기
+    return;
+  }
+  if (room?.id === data.room_id && !messages.some((m) => m.id === data.id)) {
+    messages = messages.filter((m) => !m.tmp).concat(data).sort((a, b) => a.id - b.id).concat(messages.filter((m) => m.tmp));
+  }
+  renderChat(true);
 };
 
 // ---------- 닉네임 ----------

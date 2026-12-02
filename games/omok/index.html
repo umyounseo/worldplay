@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
   <title>오목 - WorldPlay</title>
-  <link rel="stylesheet" href="../../assets/common.css">
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="../../assets/common.css?v=2">
+  <link rel="stylesheet" href="style.css?v=2">
 </head>
 <body>
   <header class="site-header">
@@ -48,6 +48,7 @@
 
   <!-- 게임방 -->
   <main id="roomView" class="omok room" hidden>
+   <div class="room-main">
     <div class="room-top">
       <button class="btn" id="leaveBtn">나가기</button>
       <span class="kind-chip" id="roomKind"></span>
@@ -79,6 +80,17 @@
       <button class="btn" id="resignBtn" hidden>기권</button>
       <button class="btn primary" id="rematchBtn" hidden>다시하기</button>
     </div>
+   </div>
+
+    <!-- 방 채팅 -->
+    <aside class="chat" id="chatBox" aria-label="채팅">
+      <h2>채팅</h2>
+      <ul id="chatList" class="chat-list" aria-live="polite"></ul>
+      <form id="chatForm" class="chat-form">
+        <input id="chatInput" class="input" maxlength="200" placeholder="메시지 보내기" autocomplete="off" enterkeyhint="send">
+        <button class="btn primary" id="chatSend">전송</button>
+      </form>
+    </aside>
   </main>
 
   <!-- 비밀방 비밀번호 입력 -->

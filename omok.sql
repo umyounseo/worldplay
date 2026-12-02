@@ -1,4 +1,4 @@
--- WorldPlay 오목 (공개방 / 비밀방 / 닉네임 초대 / 실시간 대전)
+-- WorldPlay 오목 (공개방 / 비밀방 / 닉네임 초대 / 실시간 대전 / 방 채팅)
 -- Supabase > SQL Editor > New query 에 전체 붙여넣고 Run
 -- (supabase.sql 을 먼저 실행해서 profiles 테이블이 있어야 해요)
 -- 여러 번 실행해도 괜찮아요. (예전 버전에서 바뀐 부분은 자동으로 정리)
@@ -485,3 +485,54 @@ grant execute on function
   public.omok_move(uuid, int), public.omok_resign(uuid), public.omok_leave(uuid), public.omok_rematch(uuid),
   public.omok_invite(uuid, text), public.omok_respond_invite(bigint, boolean)
   to authenticated;
+
+-- 7) 방 채팅 (방에 참가한 두 사람만 읽고 쓰기, 방이 지워지면 같이 지워짐)
+create table if not exists public.omok_messages (
+  id bigint generated always as identity primary key,
+  room_id uuid not null references public.omok_rooms on delete cascade,
+  sender_id uuid not null references auth.users on delete cascade,
+  body text not null check (char_length(body) between 1 and 200),
+  created_at timestamptz not null default now()
+);
+create index if not exists omok_messages_room_idx on public.omok_messages (room_id, id);
+create index if not exists omok_messages_sender_idx on public.omok_messages (sender_id, created_at);
+
+alter table public.omok_messages enable row level security;
+revoke all on public.omok_messages from anon, authenticated;
+grant select on public.omok_messages to authenticated;
+drop policy if exists "내 방 채팅 보기" on public.omok_messages;
+create policy "내 방 채팅 보기" on public.omok_messages
+  for select using (exists (
+    select 1 from public.omok_rooms r
+    where r.id = room_id and (auth.uid() = r.host_id or auth.uid() = r.guest_id)
+  ));
+
+do $$
+begin
+  if not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and tablename = 'omok_messages') then
+    alter publication supabase_realtime add table public.omok_messages;
+  end if;
+end $$;
+
+create or replace function public.omok_chat(p_room uuid, p_body text)
+returns public.omok_messages language plpgsql security definer set search_path = '' as $$
+declare
+  r public.omok_rooms;
+  msg text := trim(coalesce(p_body, ''));
+  m public.omok_messages;
+begin
+  select * into r from public.omok_rooms where id = p_room;
+  if not found or not public.omok_is_member(r) then raise exception '방을 찾을 수 없어요'; end if;
+  if msg = '' then raise exception '메시지를 입력해 주세요'; end if;
+  if char_length(msg) > 200 then raise exception '메시지는 200자까지 쓸 수 있어요'; end if;
+  if (select count(*) from public.omok_messages
+      where sender_id = auth.uid() and created_at > now() - interval '5 seconds') >= 5 then
+    raise exception '너무 빨라요. 잠시 후 다시 보내 주세요';
+  end if;
+  insert into public.omok_messages (room_id, sender_id, body)
+  values (p_room, auth.uid(), msg)
+  returning * into m;
+  return m;
+end; $$;
+revoke execute on function public.omok_chat(uuid, text) from public, anon;
+grant execute on function public.omok_chat(uuid, text) to authenticated;

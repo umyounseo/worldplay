@@ -26,6 +26,8 @@
 }
 
 * { box-sizing: border-box; }
+/* hidden 속성은 항상 숨김 (display를 지정한 요소에서도) */
+[hidden] { display: none !important; }
 html, body { margin: 0; }
 body { min-height: 100vh; background: var(--bg); color: var(--text); }
 a { color: inherit; text-decoration: none; }
