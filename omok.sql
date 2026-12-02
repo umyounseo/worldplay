@@ -231,7 +231,7 @@ returns void language sql security definer set search_path = '' as $$
 $$;
 
 -- 2-1) 렌주룰 흑 금수: 3-3, 4-4, 장목(6목 이상). 정확히 다섯이 되면 금수보다 승리가 우선
---      games/omok/game.js 의 renju 함수들과 같은 규칙이에요. 바꿀 때는 둘 다 바꿔야 해요.
+--      games/omok/rules.js 와 같은 규칙이에요. 바꿀 때는 둘 다 바꿔야 해요.
 create or replace function public._omok_cell(b text, r int, c int)
 returns text language sql immutable set search_path = '' as $$
   select case when r < 0 or r > 14 or c < 0 or c > 14 then '#' else substr(b, r * 15 + c + 1, 1) end;

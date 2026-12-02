@@ -1,8 +1,9 @@
 // 오목: 공개방 / 비밀방 / 닉네임 초대 / 실시간 대전
 // 수 검증과 승패 판정은 서버(omok.sql의 함수)가 하고, 화면은 Supabase Realtime으로 맞춰요.
 import { supabase, onUser, errorMessage } from "../../assets/auth.js";
+import { N, forbiddenMove, fiveLine } from "./rules.js";
+import { chooseMove, LEVELS } from "./ai.js";
 
-const N = 15;
 const STARS = new Set([3 * N + 3, 3 * N + 11, 7 * N + 7, 11 * N + 3, 11 * N + 11]);
 const $ = (id) => document.getElementById(id);
 
@@ -35,13 +36,14 @@ onUser((user) => {
 window.addEventListener("popstate", route);
 document.addEventListener("visibilitychange", () => {
   if (document.hidden || !me) return;
-  if (room) refetch();
-  else if (!$("lobby").hidden) loadLobby();
+  if (room && !solo) refetch();
+  else if (!room && !$("lobby").hidden) loadLobby();
 });
 
 function route() {
   const q = new URLSearchParams(location.search);
   if (q.get("room")) openRoom(q.get("room"));
+  else if (q.get("solo")) openSolo();
   else showLobby();
 }
 function goRoom(id, replace = false) {
@@ -58,6 +60,7 @@ function showLobby() {
   closeRoom();
   $("roomView").hidden = true;
   $("lobby").hidden = false;
+  renderSoloPanel();
   loadLobby();
   clearInterval(lobbyTimer);
   lobbyTimer = setInterval(() => { if (!document.hidden) loadLobby(); }, 5000);
@@ -231,6 +234,10 @@ function closeRoom() {
   messages = [];
   $("chatList").replaceChildren();
   $("chatInput").value = "";
+  clearTimeout(aiTimer);
+  solo = null;
+  $("roomView").classList.remove("solo");
+  $("chatBox").hidden = false;
 }
 
 async function applyRoom(r) {
@@ -287,7 +294,7 @@ function renderRoom() {
   const winLine = r && r.status === "done" && r.end_reason === "five" ? fiveLine(r.board, r.last_move) : new Set();
 
   board.className = `board me-${mine || "b"}` + (myTurn && !busy ? " my-turn" : "");
-  // 내가 흑이고 내 차례면 금수 자리에 ✕ 표시
+  // 내가 흑이고 내 차례일 때만 금수 자리에 ✕ 표시 (백에게는 안 보임)
   const showBans = myTurn && mine === "b";
   cells.forEach((el, i) => {
     const v = r ? r.board[i] : ".";
@@ -301,7 +308,7 @@ function renderRoom() {
     el.classList.toggle("line", winLine.has(i));
   });
 
-  $("roomKind").textContent = !r ? "" : r.is_public ? "공개방" : "🔒 비밀방";
+  $("roomKind").textContent = !r ? "" : solo ? `🤖 AI 대전 · ${LEVELS[solo.level].name}` : r.is_public ? "공개방" : "🔒 비밀방";
   $("waitCover").hidden = !(r && r.status === "waiting");
   if (r) $("waitHint").textContent = r.is_public
     ? "열린 방 목록에서 누구나 들어올 수 있어요."
@@ -322,7 +329,7 @@ function renderRoom() {
   st.className = "status";
   if (!r) st.textContent = "불러오는 중…";
   else if (r.status === "waiting") st.textContent = "";
-  else if (r.status === "playing") st.textContent = myTurn ? "내 차례예요" : "상대 차례예요";
+  else if (r.status === "playing") st.textContent = myTurn ? "내 차례예요" : solo ? "AI가 생각 중…" : "상대 차례예요";
   else if (r.winner === "draw") st.textContent = "무승부";
   else {
     const won = r.winner === mine;
@@ -346,84 +353,13 @@ function renderPlayers() {
   set($("pWhite"), r ? whiteId() : null, playing && r.turn === "w");
 }
 
-// 이긴 줄 찾기 (강조 표시용)
-function fiveLine(board, idx) {
-  if (idx == null) return new Set();
-  const c = board[idx], r0 = Math.floor(idx / N), c0 = idx % N;
-  for (const [dr, dc] of [[0, 1], [1, 0], [1, 1], [1, -1]]) {
-    const line = [idx];
-    for (const s of [1, -1]) {
-      for (let k = 1; ; k++) {
-        const r = r0 + dr * k * s, cc = c0 + dc * k * s;
-        if (r < 0 || r >= N || cc < 0 || cc >= N || board[r * N + cc] !== c) break;
-        line.push(r * N + cc);
-      }
-    }
-    if (line.length >= 5) return new Set(line);
-  }
-  return new Set();
-}
-
-// ---------- 렌주룰 흑 금수 (omok.sql 의 _omok_* 함수와 같은 규칙. 바꿀 때는 둘 다 바꿔야 해요) ----------
-// 3-3, 4-4, 장목(6목 이상)은 금수. 정확히 다섯이 되면 금수보다 승리가 우선. 서버도 똑같이 막아요.
-const DIRS = [[0, 1], [1, 0], [1, 1], [1, -1]];
-const cellAt = (b, r, c) => (r < 0 || r >= N || c < 0 || c >= N ? "#" : b[r * N + c]);
-const putB = (b, r, c) => b.slice(0, r * N + c) + "b" + b.slice(r * N + c + 1);
-function runOf(b, r, c, dr, dc, col) {
-  let n = 0, p = 0;
-  while (cellAt(b, r + dr * (p + 1), c + dc * (p + 1)) === col) p++;
-  while (cellAt(b, r - dr * (n + 1), c - dc * (n + 1)) === col) n++;
-  return [n, p];
-}
-function foursDir(b, r, c, dr, dc) {
-  const pts = [];
-  for (let k = -4; k <= 4; k++) {
-    if (!k || cellAt(b, r + dr * k, c + dc * k) !== ".") continue;
-    const [n, p] = runOf(putB(b, r + dr * k, c + dc * k), r, c, dr, dc, "b");
-    if (n + p + 1 === 5 && k >= -n && k <= p) pts.push(k);
-  }
-  return pts.length === 2 && Math.abs(pts[0] - pts[1]) === 5 ? 1 : pts.length;
-}
-function openThreeDir(b, r, c, dr, dc, depth) {
-  for (let k = -4; k <= 4; k++) {
-    const rr = r + dr * k, cc = c + dc * k;
-    if (!k || cellAt(b, rr, cc) !== ".") continue;
-    const b2 = putB(b, rr, cc);
-    const [n, p] = runOf(b2, r, c, dr, dc, "b");
-    if (n + p + 1 !== 4 || k < -n || k > p) continue;
-    if (cellAt(b2, r - dr * (n + 1), c - dc * (n + 1)) !== "." || cellAt(b2, r + dr * (p + 1), c + dc * (p + 1)) !== "."
-      || cellAt(b2, r - dr * (n + 2), c - dc * (n + 2)) === "b" || cellAt(b2, r + dr * (p + 2), c + dc * (p + 2)) === "b") continue;
-    if (!forbiddenAt(b2, rr, cc, depth + 1)) return true;
-  }
-  return false;
-}
-// (r,c)에 흑이 놓인 판 b에서 금수 이유('3-3' | '4-4' | '장목') 또는 null
-function forbiddenAt(b, r, c, depth = 0) {
-  let long = false;
-  for (const [dr, dc] of DIRS) {
-    const [n, p] = runOf(b, r, c, dr, dc, "b");
-    if (n + p + 1 === 5) return null;
-    if (n + p + 1 >= 6) long = true;
-  }
-  if (long) return "장목";
-  const fours = DIRS.map(([dr, dc]) => foursDir(b, r, c, dr, dc));
-  if (fours.reduce((a, x) => a + x, 0) >= 2) return "4-4";
-  if (depth >= 3) return null;
-  let threes = 0;
-  for (let d = 0; d < 4; d++) {
-    if (fours[d] === 0 && openThreeDir(b, r, c, DIRS[d][0], DIRS[d][1], depth) && ++threes >= 2) return "3-3";
-  }
-  return null;
-}
-// 빈 자리 idx에 흑을 두면 금수인지
-const forbiddenMove = (board, idx) =>
-  board[idx] !== "." ? null : forbiddenAt(putB(board, Math.floor(idx / N), idx % N), Math.floor(idx / N), idx % N);
 
 // ---------- 행동 ----------
 async function place(i) {
   if (!room || busy || room.status !== "playing" || room.turn !== myColor() || room.board[i] !== ".") return;
   const ban = myColor() === "b" && forbiddenMove(room.board, i);
   if (ban) return toast(`금수예요 (${ban})`);
+  if (solo) return soloMove(i, myColor());
   busy = true;
   // 바로 보이게 먼저 그려두고, 서버 결과로 다시 맞춤
   cells[i].classList.add(myColor());
@@ -440,12 +376,14 @@ async function place(i) {
 
 $("resignBtn").onclick = async () => {
   if (!confirm("기권할까요?")) return;
+  if (solo) return soloResign();
   const { data, error } = await supabase.rpc("omok_resign", { p_room: room.id });
   if (error) return toast(errMsg(error));
   applyRoom(data);
 };
 
 $("rematchBtn").onclick = async () => {
+  if (solo) return soloRematch();
   const { data, error } = await supabase.rpc("omok_rematch", { p_room: room.id });
   if (error) return toast(errMsg(error));
   applyRoom(data);
@@ -453,6 +391,7 @@ $("rematchBtn").onclick = async () => {
 
 $("leaveBtn").onclick = async () => {
   if (!room) return goLobby();
+  if (solo) return soloLeave();
   if (room.status === "playing" && !confirm("지금 나가면 기권패가 돼요. 나갈까요?")) return;
   const { error } = await supabase.rpc("omok_leave", { p_room: room.id });
   if (error) return toast(errMsg(error));
@@ -468,6 +407,170 @@ $("inviteForm").onsubmit = async (e) => {
   $("inviteInput").value = "";
   toast(`${nick}님에게 초대를 보냈어요`);
 };
+
+// ---------- 혼자 하기 (AI 대전) ----------
+// 게임방 화면을 그대로 쓰고, AI를 상대("ai")로 둔 가짜 방을 만들어 그려요. 판과 전적은 localStorage에 저장하고
+// 다른 게임 통계처럼 계정(game_stats)에도 동기화돼요 (auth.js의 STATS_KEYS).
+const SOLO_KEY = "wp-omok-solo";
+const AI_ID = "ai";
+let solo = null;      // AI와 두는 중이면 { level }
+let aiTimer = null;
+let soloCloudTimer = null;
+
+function loadSolo() {
+  try {
+    const s = JSON.parse(localStorage.getItem(SOLO_KEY));
+    if (s && s.v === 1) return { game: null, record: {}, ...s };
+  } catch {}
+  return { v: 1, game: null, record: {} };
+}
+function saveSolo(data) {
+  try { localStorage.setItem(SOLO_KEY, JSON.stringify(data)); } catch {}
+  clearTimeout(soloCloudTimer);
+  soloCloudTimer = setTimeout(pushSoloCloud, 1500); // 수마다 바로 올리지 않고 모아서
+}
+function pushSoloCloud() {
+  clearTimeout(soloCloudTimer);
+  soloCloudTimer = null;
+  window.dispatchEvent(new CustomEvent("wp-stats-saved", { detail: { key: SOLO_KEY, value: loadSolo() } }));
+}
+window.addEventListener("pagehide", () => { if (soloCloudTimer) pushSoloCloud(); });
+window.addEventListener("wp-stats-synced", () => { if (!$("lobby").hidden) renderSoloPanel(); });
+
+const aiColor = (g) => (g.human === "b" ? "w" : "b");
+function soloRoom(g) {
+  return {
+    id: "solo", is_public: true, host_id: me.id, guest_id: AI_ID,
+    black_id: g.human === "b" ? me.id : AI_ID,
+    status: g.status, board: g.board, turn: g.turn, moves: g.moves, last_move: g.last_move,
+    winner: g.winner, end_reason: g.end_reason, rematch_by: null, closed_by: null, version: g.moves,
+  };
+}
+const newSoloGame = (level, human) => ({
+  level, human, board: ".".repeat(N * N), turn: "b", moves: 0, last_move: null,
+  status: "playing", winner: null, end_reason: null, recorded: false,
+});
+
+function renderSoloPanel() {
+  const data = loadSolo();
+  const g = data.game;
+  const resume = $("soloResume");
+  resume.hidden = !(g && g.status === "playing");
+  if (g) resume.textContent = `이어하기 (${LEVELS[g.level].name} · ${g.moves}수)`;
+  const parts = Object.keys(LEVELS).filter((k) => data.record[k]).map((k) => {
+    const { w = 0, l = 0, d = 0 } = data.record[k];
+    return `${LEVELS[k].name} ${w}승 ${l}패${d ? ` ${d}무` : ""}`;
+  });
+  $("soloRecord").textContent = parts.length ? `전적 · ${parts.join(" · ")}` : "아직 전적이 없어요.";
+}
+
+$("soloForm").onsubmit = (e) => {
+  e.preventDefault();
+  const data = loadSolo();
+  if (data.game && data.game.status === "playing" && data.game.moves > 0
+      && !confirm("두던 판이 있어요. 새로 시작할까요? (두던 판은 기록 없이 사라져요)")) return;
+  const level = document.querySelector("input[name=level]:checked").value;
+  const pick = document.querySelector("input[name=color]:checked").value;
+  const human = pick === "random" ? (Math.random() < 0.5 ? "b" : "w") : pick;
+  data.game = newSoloGame(level, human);
+  saveSolo(data);
+  goSolo();
+};
+$("soloResume").onclick = () => goSolo();
+
+function goSolo() {
+  history.pushState(null, "", `${location.pathname}?solo=1`);
+  route();
+}
+
+async function openSolo() {
+  clearInterval(lobbyTimer);
+  const g = loadSolo().game;
+  if (!g) return goLobby(true);
+  closeRoom();
+  solo = { level: g.level };
+  names[AI_ID] = `AI · ${LEVELS[g.level].name}`;
+  online = new Set([me.id, AI_ID]);
+  $("lobby").hidden = true;
+  $("roomView").hidden = false;
+  $("roomView").classList.add("solo");
+  $("chatBox").hidden = true;
+  room = soloRoom(g);
+  renderRoom();
+  await fetchNames([me.id]);
+  if (solo) renderPlayers();
+  scheduleAi();
+}
+
+function scheduleAi() {
+  clearTimeout(aiTimer);
+  const data = loadSolo();
+  const g = data.game;
+  if (!solo || !g || g.status !== "playing" || g.turn !== aiColor(g)) return;
+  aiTimer = setTimeout(() => {
+    const now = loadSolo().game;
+    if (!solo || !now || now.status !== "playing" || now.turn !== aiColor(now)) return;
+    soloMove(chooseMove(now.board, aiColor(now), now.level), aiColor(now));
+  }, 450 + Math.random() * 450);
+}
+
+function soloMove(idx, col) {
+  const data = loadSolo();
+  const g = data.game;
+  if (!g || g.status !== "playing" || g.turn !== col || g.board[idx] !== ".") return;
+  g.board = g.board.slice(0, idx) + col + g.board.slice(idx + 1);
+  g.moves += 1;
+  g.last_move = idx;
+  if (fiveLine(g.board, idx).size >= 5) Object.assign(g, { status: "done", winner: col, end_reason: "five" });
+  else if (g.moves >= N * N) Object.assign(g, { status: "done", winner: "draw", end_reason: "full" });
+  else g.turn = col === "b" ? "w" : "b";
+  finishSolo(data);
+}
+
+function finishSolo(data) {
+  const g = data.game;
+  if (g.status === "done" && !g.recorded) {
+    const rec = (data.record[g.level] ||= { w: 0, l: 0, d: 0 });
+    if (g.winner === "draw") rec.d += 1;
+    else if (g.winner === g.human) rec.w += 1;
+    else rec.l += 1;
+    g.recorded = true;
+  }
+  saveSolo(data);
+  if (!solo) return;
+  room = soloRoom(g);
+  renderRoom();
+  scheduleAi();
+}
+
+function soloResign() {
+  const data = loadSolo();
+  const g = data.game;
+  if (!g || g.status !== "playing") return;
+  Object.assign(g, { status: "done", winner: aiColor(g), end_reason: "resign" });
+  finishSolo(data);
+}
+
+function soloRematch() {
+  const data = loadSolo();
+  const prev = data.game;
+  data.game = newSoloGame(prev.level, prev.human === "b" ? "w" : "b");
+  saveSolo(data);
+  toast("새 판을 시작해요. 흑/백이 바뀌었어요");
+  room = soloRoom(data.game);
+  renderRoom();
+  scheduleAi();
+}
+
+function soloLeave() {
+  // 두던 판은 남겨 두고(로비에서 이어하기), 끝난 판은 정리
+  const data = loadSolo();
+  if (data.game && data.game.status === "done") {
+    data.game = null;
+    saveSolo(data);
+  }
+  goLobby();
+}
 
 // ---------- 방 채팅 ----------
 let messages = [];          // id 순서로 정렬, 보내는 중인 내 메시지는 id 대신 tmp

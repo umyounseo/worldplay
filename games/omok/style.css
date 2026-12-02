@@ -131,9 +131,8 @@
 
 /* 흑 금수 자리 (렌주룰) */
 .cell.ban .stone { opacity: 1; display: grid; place-items: center; background: none; box-shadow: none; animation: none; }
-.cell.ban .stone::before { content: "✕"; color: #d93025; font-weight: 700; font-size: clamp(.6rem, 2.4vw, 1rem); line-height: 1; }
+.cell.ban .stone::before { content: "✕"; color: #d93025; font-weight: 800; font-size: clamp(.8rem, 3.4vw, 1.35rem); line-height: 1; text-shadow: 0 0 2px rgba(255,255,255,.7); }
 .board.my-turn .cell.ban { cursor: not-allowed; }
-.rule-note { text-align: center; margin: 10px 0 0; font-size: .8rem; color: var(--muted); }
 
 /* 방 채팅: PC에서는 바둑판 오른쪽, 모바일에서는 아래 */
 .omok.room { max-width: 600px; }
@@ -168,3 +167,11 @@
   }
   .chat { margin-top: 0; position: sticky; top: 72px; height: min(640px, calc(100vh - 96px)); }
 }
+
+/* 혼자 하기 (AI 대전) */
+.opts { display: flex; flex-wrap: wrap; gap: 10px; }
+.omok.room.solo { max-width: 600px; }
+@media (min-width: 960px) {
+  .omok.room.solo { grid-template-columns: minmax(0, 600px); }
+}
+.tag { font-size: .72rem; font-weight: 500; color: var(--muted); background: var(--bg); padding: 3px 8px; border-radius: 999px; margin-left: 6px; vertical-align: 2px; }
