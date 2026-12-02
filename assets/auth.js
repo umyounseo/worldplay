@@ -154,6 +154,79 @@ if (REQUIRE_LOGIN) {
   });
 }
 
+// ---------- 게임 초대 알림 (모든 페이지) ----------
+// 오목 방장이 내 닉네임으로 초대하면 화면 오른쪽 아래에 수락/거절 카드가 떠요.
+const OMOK_URL = new URL("../games/omok/index.html", import.meta.url);
+let inviteCh = null;
+let inviteFor = null;
+const shownInvites = new Set();
+
+async function watchInvites(user) {
+  if (inviteFor === (user?.id ?? null)) return;
+  if (inviteCh) supabase.removeChannel(inviteCh);
+  inviteCh = null;
+  inviteFor = user?.id ?? null;
+  document.getElementById("wpInvites")?.remove();
+  shownInvites.clear();
+  if (!user) return;
+
+  inviteCh = supabase.channel(`invites:${user.id}`)
+    .on("postgres_changes", { event: "INSERT", schema: "public", table: "omok_invites", filter: `to_id=eq.${user.id}` },
+      (p) => showInvite(p.new))
+    .subscribe();
+  // 접속 전에 온 초대 (10분 이내)
+  const since = new Date(Date.now() - 10 * 60 * 1000).toISOString();
+  const { data } = await supabase.from("omok_invites").select("*")
+    .eq("to_id", user.id).eq("status", "pending").gte("created_at", since).order("id");
+  (data || []).forEach(showInvite);
+}
+
+function showInvite(inv) {
+  if (inv.status !== "pending" || shownInvites.has(inv.id)) return;
+  shownInvites.add(inv.id);
+  let box = document.getElementById("wpInvites");
+  if (!box) {
+    box = document.createElement("div");
+    box.id = "wpInvites";
+    box.className = "wp-invites";
+    document.body.appendChild(box);
+  }
+  const card = document.createElement("div");
+  card.className = "wp-invite";
+  const msg = document.createElement("p");
+  const who = document.createElement("b");
+  who.textContent = inv.from_nick;
+  msg.append(who, "님이 오목에 초대했어요");
+  const no = document.createElement("button");
+  no.className = "btn";
+  no.textContent = "거절";
+  const yes = document.createElement("button");
+  yes.className = "btn primary";
+  yes.textContent = "수락";
+  const btns = document.createElement("div");
+  btns.className = "wp-invite-btns";
+  btns.append(no, yes);
+  card.append(msg, btns);
+  box.appendChild(card);
+
+  const respond = async (accept) => {
+    yes.disabled = no.disabled = true;
+    const { data, error } = await supabase.rpc("omok_respond_invite", { p_invite: inv.id, p_accept: accept });
+    if (error) {
+      msg.textContent = error.code === "P0001" ? error.message : errorMessage(error);
+      setTimeout(() => card.remove(), 2500);
+      return;
+    }
+    card.remove();
+    if (accept && data) location.href = `${OMOK_URL.href}?room=${data}`;
+  };
+  yes.onclick = () => respond(true);
+  no.onclick = () => respond(false);
+  // 10분 지나면 자동으로 사라짐
+  const left = 10 * 60 * 1000 - (Date.now() - new Date(inv.created_at).getTime());
+  setTimeout(() => card.remove(), Math.max(left, 0));
+}
+
 onUser((user) => {
   if (REQUIRE_LOGIN) {
     if (!user) return goLogin();
@@ -163,4 +236,5 @@ onUser((user) => {
   renderHeader(user);
   if (user) pullStats(user);
   else pulledFor = null;
+  watchInvites(user);
 });

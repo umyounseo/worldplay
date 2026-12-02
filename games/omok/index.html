@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="ko" data-require-login>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+  <title>오목 - WorldPlay</title>
+  <link rel="stylesheet" href="../../assets/common.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="site-header">
+    <a href="../../index.html" class="logo">WorldPlay</a>
+    <div class="header-right">
+      <a class="nav-link" href="../../community/index.html">커뮤니티</a>
+      <div id="authSlot" class="auth-slot"></div>
+    </div>
+  </header>
+
+  <!-- 로비 -->
+  <main id="lobby" class="omok lobby" hidden>
+    <h1>오목</h1>
+    <p class="sub">방을 만들어 친구를 초대하거나, 열린 방에 들어가세요.</p>
+
+    <section class="panel">
+      <h2>방 만들기</h2>
+      <form id="createForm">
+        <div class="seg" role="radiogroup" aria-label="방 종류">
+          <label><input type="radio" name="kind" value="public" checked><span>공개방</span></label>
+          <label><input type="radio" name="kind" value="secret"><span>🔒 비밀방</span></label>
+        </div>
+        <p class="hint" id="kindHint">누구나 목록에서 바로 들어올 수 있어요.</p>
+        <input id="pwInput" class="input pw" type="password" maxlength="20" placeholder="비밀번호 (4~20자)" autocomplete="new-password" hidden>
+        <button class="btn primary" id="createBtn">방 만들기</button>
+      </form>
+    </section>
+
+    <section class="panel" id="mineBox" hidden>
+      <h2>진행 중인 내 방</h2>
+      <ul id="mineList" class="room-list"></ul>
+    </section>
+
+    <section class="panel">
+      <h2>열린 방</h2>
+      <ul id="openList" class="room-list"></ul>
+      <p id="openEmpty" class="empty">지금 열린 방이 없어요.</p>
+    </section>
+  </main>
+
+  <!-- 게임방 -->
+  <main id="roomView" class="omok room" hidden>
+    <div class="room-top">
+      <button class="btn" id="leaveBtn">나가기</button>
+      <span class="kind-chip" id="roomKind"></span>
+    </div>
+
+    <div class="players">
+      <div class="player" id="pBlack"><span class="dot b"></span><span class="pname"></span><i class="online" title="접속 중"></i></div>
+      <span class="vs">vs</span>
+      <div class="player" id="pWhite"><span class="dot w"></span><span class="pname"></span><i class="online" title="접속 중"></i></div>
+    </div>
+
+    <p id="status" class="status" aria-live="polite"></p>
+
+    <div class="board-wrap">
+      <div id="board" class="board"></div>
+      <div id="waitCover" class="wait-cover" hidden>
+        <p>상대를 기다리고 있어요</p>
+        <span class="hint" id="waitHint"></span>
+        <form id="inviteForm" class="row">
+          <input id="inviteInput" class="input" maxlength="12" placeholder="친구 닉네임" autocomplete="off">
+          <button class="btn primary">초대</button>
+        </form>
+      </div>
+    </div>
+
+    <div class="actions">
+      <button class="btn" id="resignBtn" hidden>기권</button>
+      <button class="btn primary" id="rematchBtn" hidden>다시하기</button>
+    </div>
+  </main>
+
+  <!-- 비밀방 비밀번호 입력 -->
+  <dialog id="pwDlg" class="pw-dlg">
+    <form id="pwForm" method="dialog">
+      <h2>🔒 비밀방</h2>
+      <p class="hint" id="pwDlgHost"></p>
+      <input id="joinPwInput" class="input" type="password" maxlength="20" placeholder="비밀번호" autocomplete="off" required>
+      <p class="pw-err" id="pwErr"></p>
+      <div class="row end">
+        <button class="btn" type="button" id="pwCancel">취소</button>
+        <button class="btn primary" id="pwOk">입장</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="toast" class="toast" role="status"></div>
+  <script type="module" src="game.js"></script>
+</body>
+</html>

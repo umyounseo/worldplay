@@ -42,6 +42,19 @@
     .bb { padding: 9px 13px; border-radius: 16px; font-size: .82rem; max-width: 85%; }
     .bb.left { background: var(--bg); align-self: flex-start; border-bottom-left-radius: 5px; }
     .bb.right { background: var(--ink); color: var(--on-ink); align-self: flex-end; border-bottom-right-radius: 5px; }
+    .mini-omok {
+      display: grid; grid-template-columns: repeat(4, 30px); grid-template-rows: repeat(4, 30px);
+      background: linear-gradient(135deg, #dcb35c, #cfa24a); border-radius: 10px; padding: 8px;
+      box-shadow: 0 4px 10px rgba(0,0,0,.12);
+    }
+    .mini-omok i {
+      position: relative;
+      background: linear-gradient(#5a4320, #5a4320) center / 100% 1px no-repeat,
+                  linear-gradient(#5a4320, #5a4320) center / 1px 100% no-repeat;
+    }
+    .mini-omok i.b::after, .mini-omok i.w::after { content: ""; position: absolute; inset: 3px; border-radius: 50%; }
+    .mini-omok i.b::after { background: radial-gradient(circle at 35% 30%, #666, #000 70%); }
+    .mini-omok i.w::after { background: radial-gradient(circle at 35% 30%, #fff, #d6d6d6 75%); }
     .card-body { padding: 4px 24px 24px; }
     .eyebrow { font-size: .78rem; color: var(--muted); font-weight: 500; }
     .game-card h3 { margin: 4px 0 6px; font-size: 1.3rem; font-weight: 600; letter-spacing: -0.02em; }
@@ -97,14 +110,22 @@
       </div>
     </a>
 
-    <div class="game-card soon">
-      <div class="thumb">—</div>
-      <div class="card-body">
-        <span class="eyebrow">준비 중</span>
-        <h3>다음 게임</h3>
-        <p>추가 예정</p>
+    <a class="game-card" href="games/omok/index.html">
+      <div class="thumb">
+        <div class="mini-omok">
+          <i></i><i class="b"></i><i></i><i></i>
+          <i></i><i class="w"></i><i class="b"></i><i></i>
+          <i></i><i class="b"></i><i class="w"></i><i></i>
+          <i class="w"></i><i></i><i></i><i class="b"></i>
+        </div>
       </div>
-    </div>
+      <div class="card-body">
+        <span class="eyebrow">보드 · 1:1 대전</span>
+        <h3>오목</h3>
+        <p>방을 만들고 친구를 초대해 다섯 줄 먼저 잇기</p>
+        <span class="play">플레이</span>
+      </div>
+    </a>
   </main>
 
   <footer>© 2026 WorldPlay</footer>
